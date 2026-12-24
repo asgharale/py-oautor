@@ -3,6 +3,7 @@ from hashlib import sha256
 
 from django.contrib.auth import authenticate, login, logout
 from django.core import signing
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
@@ -11,12 +12,13 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
 from rest_framework import generics, serializers, status
 from rest_framework.decorators import api_view
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 
 from .adaptive import lesson_progress
 from .assessment import choose_variables, grade_answer, substitute
-from .models import Attempt, Course, Lesson
+from .models import Attempt, Course, Enrollment, Lesson, StepHelp
+from . import persian
 
 
 def session_response(request):
@@ -59,9 +61,14 @@ def sign_out(request):
 
 
 class CourseSerializer(serializers.ModelSerializer):
+    title_fa = serializers.SerializerMethodField()
+
     class Meta:
         model = Course
-        fields = ["slug", "title", "description"]
+        fields = ["slug", "title", "description", "title_fa"]
+
+    def get_title_fa(self, course):
+        return "جبر مقدماتی اوپن‌استکس" if course.title == "OpenStax: Elementary Algebra" else None
 
 
 class CourseList(generics.ListAPIView):
@@ -72,9 +79,16 @@ class CourseList(generics.ListAPIView):
 
 
 class LessonSummarySerializer(serializers.ModelSerializer):
+    translation_fa = serializers.SerializerMethodField()
+
     class Meta:
         model = Lesson
-        fields = ["source_id", "title", "topics"]
+        fields = ["source_id", "title", "topics", "translation_fa"]
+
+    def get_translation_fa(self, lesson):
+        if lesson.source_id == persian.LESSON:
+            return {"title": "درس ۱٫۱", "topics": "آشنایی با اعداد طبیعی"}
+        return None
 
 
 class LessonSerializer(LessonSummarySerializer):
@@ -104,7 +118,14 @@ class LessonSerializer(LessonSummarySerializer):
                     "type": step.get("problemType", ""),
                     "choices": [substitute(choice, step_variables) for choice in step.get("choices") or []],
                     "gradable": bool(step.get("stepAnswer")),
+                    "has_help": bool((step.get("hints") or {}).get("DefaultPathway")),
                 })
+                if lesson.source_id == persian.LESSON:
+                    title, choices = persian.display_step(step)
+                    steps[-1]["translation_fa"] = {
+                        "title": substitute(title, step_variables),
+                        "choices": [substitute(choice, step_variables) for choice in choices],
+                    }
             problems.append({
                 "id": problem["id"],
                 "title": substitute(problem.get("title"), variables),
@@ -121,6 +142,11 @@ class LessonSerializer(LessonSummarySerializer):
                 ),
                 "steps": steps,
             })
+            if lesson.source_id == persian.LESSON:
+                title, body = persian.display_problem(problem)
+                problems[-1]["translation_fa"] = {
+                    "title": substitute(title, variables), "body": substitute(body, variables),
+                }
         return problems
 
 
@@ -151,22 +177,28 @@ class LessonDetail(EnrolledLessons, generics.RetrieveAPIView):
         return context
 
 
-class AttemptSubmission(serializers.Serializer):
-    request_id = serializers.UUIDField()
+class StepRequest(serializers.Serializer):
     variant_token = serializers.CharField(max_length=1024)
     step_id = serializers.CharField(max_length=100)
+
+
+class AttemptSubmission(StepRequest):
+    request_id = serializers.UUIDField()
     answer = serializers.CharField(max_length=200)
 
 
-@api_view(["POST"])
-def submit_attempt(request, course_slug, source_id):
-    lesson = get_object_or_404(
-        Lesson, course__slug=course_slug, source_id=source_id,
-        course__enrollments__student=request.user,
+class ProblemChanged(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "The problem changed. Reload the lesson."
+
+
+def resolve_step(request, course_slug, source_id, data):
+    enrollment = get_object_or_404(
+        Enrollment.objects.select_for_update(), student=request.user, course__slug=course_slug,
     )
-    submission = AttemptSubmission(data=request.data)
-    submission.is_valid(raise_exception=True)
-    data = submission.validated_data
+    lesson = get_object_or_404(
+        Lesson, course=enrollment.course, source_id=source_id,
+    )
     try:
         student_id, lesson_id, problem_id, variant, version = signing.loads(
             data["variant_token"], salt="lesson-variant",
@@ -177,23 +209,103 @@ def submit_attempt(request, course_slug, source_id):
         raise ValidationError({"variant_token": "This variant does not belong to your lesson."})
     problem = next((item for item in lesson.problems if item["id"] == problem_id), None)
     if problem is None or problem_version(problem) != version:
-        return Response({"detail": "The problem changed. Reload the lesson."}, status=status.HTTP_409_CONFLICT)
+        raise ProblemChanged()
     step = next((item for item in problem.get("steps", []) if item["id"] == data["step_id"]), None)
-    if step is None or not step.get("stepAnswer"):
-        raise ValidationError({"step_id": "This step cannot be graded."})
+    if step is None:
+        raise ValidationError({"step_id": "This step does not exist."})
     seed = f"{request.user.pk}:{lesson.pk}:{variant}"
     variables = choose_variables(problem.get("variabilization"), seed) | choose_variables(
         step.get("variabilization"), seed,
     )
+    help_key = {
+        "enrollment": enrollment, "lesson": lesson, "problem_id": problem_id,
+        "step_id": step["id"], "variant": variant, "version": version,
+    }
+    return lesson, step, seed, variables, help_key
+
+
+@api_view(["POST"])
+@transaction.atomic
+def submit_attempt(request, course_slug, source_id):
+    submission = AttemptSubmission(data=request.data)
+    submission.is_valid(raise_exception=True)
+    data = submission.validated_data
+    lesson, step, _, variables, help_key = resolve_step(request, course_slug, source_id, data)
+    if not step.get("stepAnswer"):
+        raise ValidationError({"step_id": "This step cannot be graded."})
     answers = [substitute(answer, variables) for answer in step["stepAnswer"]]
     fields = {
-        "lesson": lesson, "problem_id": problem_id, "step_id": step["id"],
-        "variant": variant, "answer": data["answer"],
+        "lesson": lesson, "problem_id": help_key["problem_id"], "step_id": step["id"],
+        "variant": help_key["variant"], "answer": data["answer"],
     }
+    used_help = StepHelp.objects.filter(**help_key).exclude(opened=[]).exists()
     attempt, _ = Attempt.objects.get_or_create(
         student=request.user, request_id=data["request_id"],
-        defaults=fields | {"correct": grade_answer(data["answer"], answers, step.get("answerType"))},
+        defaults=fields | {
+            "correct": grade_answer(data["answer"], answers, step.get("answerType")),
+            "used_help": used_help,
+        },
     )
     if any(getattr(attempt, key) != value for key, value in fields.items()):
         return Response({"detail": "This submission ID has already been used."}, status=status.HTTP_409_CONFLICT)
     return Response({"correct": attempt.correct, "progress": lesson_progress(request.user, lesson)})
+
+
+class HelpRequest(StepRequest):
+    action = serializers.ChoiceField(choices=["list", "open", "answer"])
+    hint_id = serializers.CharField(max_length=100, required=False)
+    answer = serializers.CharField(max_length=200, required=False)
+
+
+@api_view(["POST"])
+@transaction.atomic
+def step_help(request, course_slug, source_id):
+    submission = HelpRequest(data=request.data)
+    submission.is_valid(raise_exception=True)
+    data = submission.validated_data
+    _, step, seed, variables, help_key = resolve_step(request, course_slug, source_id, data)
+    pathway = (step.get("hints") or {}).get("DefaultPathway") or []
+    progress = StepHelp.objects.filter(**help_key).first()
+    opened = set(progress.opened if progress else [])
+    completed = set(progress.completed if progress else [])
+    correct = None
+    if data["action"] != "list":
+        hint = next((item for item in pathway if item["id"] == data.get("hint_id")), None)
+        if hint is None or not set(hint.get("dependencies") or []) <= completed:
+            raise ValidationError({"hint_id": "This hint is unavailable."})
+        hint_id = hint["id"]
+        if data["action"] == "open":
+            opened.add(hint_id)
+            if hint.get("type") != "scaffold":
+                completed.add(hint_id)
+        else:
+            if hint_id not in opened or hint.get("type") != "scaffold" or "answer" not in data:
+                raise ValidationError({"answer": "Open the scaffold before answering."})
+            selected = variables | choose_variables(hint.get("variabilization"), seed)
+            answers = [substitute(answer, selected) for answer in hint.get("hintAnswer") or []]
+            correct = grade_answer(data["answer"], answers, hint.get("answerType"))
+            if correct:
+                completed.add(hint_id)
+        StepHelp.objects.update_or_create(
+            **help_key, defaults={"opened": sorted(opened), "completed": sorted(completed)},
+        )
+    hints = []
+    for hint in pathway:
+        hint_id = hint["id"]
+        item = {
+            "id": hint_id, "type": hint.get("type", "hint"), "opened": hint_id in opened,
+            "completed": hint_id in completed,
+            "available": set(hint.get("dependencies") or []) <= completed,
+        }
+        if item["opened"]:
+            selected = variables | choose_variables(hint.get("variabilization"), seed)
+            item.update(
+                title=substitute(hint.get("title"), selected),
+                text=substitute(hint.get("text"), selected),
+                choices=[substitute(choice, selected) for choice in hint.get("choices") or []],
+            )
+            if help_key["lesson"].source_id == persian.LESSON and hint_id in persian.HELP:
+                title, body = persian.HELP[hint_id]
+                item["translation_fa"] = {"title": title, "text": body}
+        hints.append(item)
+    return Response({"hints": hints, "correct": correct})

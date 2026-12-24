@@ -1,7 +1,17 @@
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watchEffect } from 'vue'
+import { localizeError, messages } from './locales'
 
 const LessonText = defineAsyncComponent(() => import('./LessonText.vue'))
+const locale = ref(localStorage.getItem('pyoautor-language') === 'en' ? 'en' : 'fa')
+const t = computed(() => messages[locale.value])
+const languageText = (item, key) => (locale.value === 'fa' ? item.translation_fa?.[key] : null) ?? item[key]
+const percent = computed(() => new Intl.NumberFormat(locale.value, { style: 'percent' }))
+watchEffect(() => {
+  document.documentElement.lang = locale.value
+  document.documentElement.dir = locale.value === 'fa' ? 'rtl' : 'ltr'
+  localStorage.setItem('pyoautor-language', locale.value)
+})
 
 const session = ref(null)
 const username = ref('')
@@ -12,6 +22,9 @@ const lessons = ref([])
 const lesson = ref(null)
 const drafts = ref({})
 const results = ref({})
+const help = ref({})
+const helpDrafts = ref({})
+const helpResults = ref({})
 const variant = ref(0)
 const activeProblem = ref(null)
 const browseProblems = ref(false)
@@ -26,7 +39,7 @@ async function api(path, options) {
   const response = await fetch('/api/' + path, options)
   const data = await response.json().catch(() => null)
   if (!response.ok || data === null) {
-    throw new Error(data?.detail || 'The server could not complete your request.')
+    throw new Error(localizeError(data?.detail, locale.value))
   }
   return data
 }
@@ -37,7 +50,7 @@ async function run(action) {
   try {
     await action()
   } catch (failure) {
-    error.value = failure.message
+    error.value = failure instanceof TypeError ? t.value.serverError : failure.message
   } finally {
     busy.value = false
   }
@@ -81,6 +94,9 @@ function signOut() {
     lesson.value = null
     drafts.value = {}
     results.value = {}
+    help.value = {}
+    helpDrafts.value = {}
+    helpResults.value = {}
   })
 }
 
@@ -101,6 +117,9 @@ function openLesson(selected, number = 0) {
     browseProblems.value = false
     drafts.value = {}
     results.value = {}
+    help.value = {}
+    helpDrafts.value = {}
+    helpResults.value = {}
   })
 }
 
@@ -123,99 +142,155 @@ function submitAnswer(problem, step) {
   })
 }
 
+function requestHelp(problem, step, action, hint) {
+  return run(async () => {
+    const slug = encodeURIComponent(course.value.slug)
+    const source = encodeURIComponent(lesson.value.source_id)
+    const response = await api(`courses/${slug}/lessons/${source}/help/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': session.value.csrfToken },
+      body: JSON.stringify({
+        action, step_id: step.id, variant_token: problem.variant_token,
+        hint_id: hint?.id, answer: action === 'answer' ? helpDrafts.value[hint.id] : undefined,
+      }),
+    })
+    help.value[step.id] = response.hints
+    if (action === 'answer') helpResults.value[hint.id] = response.correct
+  })
+}
+
 onMounted(initialize)
 </script>
 
 <template>
-  <main>
+  <a class="skip-link" href="#main-content">{{ t.skip }}</a>
+  <main id="main-content" tabindex="-1">
     <header>
       <a href="/">PyOAutor</a>
-      <button v-if="session?.username" :disabled="busy" @click="signOut">Sign out</button>
+      <div class="header-actions">
+        <button type="button" :lang="locale === 'fa' ? 'en' : 'fa'" @click="locale = locale === 'fa' ? 'en' : 'fa'">
+          {{ locale === 'fa' ? 'English' : 'فارسی' }}
+        </button>
+        <button v-if="session?.username" :disabled="busy" @click="signOut">{{ t.signOut }}</button>
+      </div>
     </header>
     <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="!session && busy" role="status">Connecting…</p>
-    <button v-if="!session && error" @click="initialize">Retry</button>
+    <p v-if="!session && busy" role="status">{{ t.connecting }}</p>
+    <button v-if="!session && error" @click="initialize">{{ t.retry }}</button>
     <form v-if="session && !session.username" @submit.prevent="signIn">
-      <h1>Sign in</h1>
-      <label>Username <input v-model="username" autocomplete="username" required></label>
-      <label>Password <input v-model="password" type="password" autocomplete="current-password" required></label>
-      <button :disabled="busy" type="submit">Sign in</button>
+      <h1>{{ t.signIn }}</h1>
+      <label>{{ t.username }} <input v-model="username" autocomplete="username" dir="auto" required></label>
+      <label>{{ t.password }} <input v-model="password" type="password" autocomplete="current-password" dir="auto" required></label>
+      <button :disabled="busy" type="submit">{{ t.signIn }}</button>
     </form>
     <section v-if="session?.username && !course">
-      <h1>Your courses</h1>
-      <p v-if="busy" role="status">Loading…</p>
+      <h1>{{ t.courses }}</h1>
+      <p v-if="busy" role="status">{{ t.loading }}</p>
       <ul v-else-if="courses.length">
         <li v-for="course in courses" :key="course.slug">
-          <h2><button :disabled="busy" @click="openCourse(course)">{{ course.title }}</button></h2>
-          <p v-if="course.description">{{ course.description }}</p>
+          <h2><button dir="auto" :disabled="busy" @click="openCourse(course)">{{ locale === 'fa' && course.title_fa ? course.title_fa : course.title }}</button></h2>
+          <p v-if="course.description" dir="auto">{{ course.description }}</p>
         </li>
       </ul>
-      <button v-else-if="error" @click="run(loadCourses)">Reload courses</button>
-      <p v-else>You’re not enrolled in any courses yet.</p>
+      <button v-else-if="error" @click="run(loadCourses)">{{ t.reloadCourses }}</button>
+      <p v-else>{{ t.noCourses }}</p>
     </section>
     <section v-else-if="session?.username && !lesson">
-      <button :disabled="busy" @click="course = null">All courses</button>
-      <h1>{{ course.title }}</h1>
-      <p v-if="busy" role="status">Loading…</p>
-      <p v-if="!lessons.length && !busy">No lessons are available yet.</p>
+      <button :disabled="busy" @click="course = null">{{ t.allCourses }}</button>
+      <h1 dir="auto">{{ locale === 'fa' && course.title_fa ? course.title_fa : course.title }}</h1>
+      <p v-if="busy" role="status">{{ t.loading }}</p>
+      <p v-if="!lessons.length && !busy">{{ t.noLessons }}</p>
       <ul>
         <li v-for="item in lessons" :key="item.source_id">
-          <button :disabled="busy" @click="openLesson(item)">{{ item.title }}</button>
-          <span v-if="item.topics"> {{ item.topics }}</span>
+          <button dir="auto" :disabled="busy" @click="openLesson(item)">{{ languageText(item, 'title') }}</button>
+          <bdi v-if="item.topics"> {{ languageText(item, 'topics') }}</bdi>
         </li>
       </ul>
     </section>
     <section v-else-if="session?.username">
-      <button :disabled="busy" @click="lesson = null">All lessons</button>
-      <h1>{{ lesson.title }}</h1>
-      <p v-if="lesson.topics">{{ lesson.topics }}</p>
-      <p>Lesson mastery: {{ lesson.progress.mastery_percent }}%</p>
-      <progress aria-label="Lesson mastery" :value="lesson.progress.mastery_percent" max="100"></progress>
-      <p v-if="lesson.progress.status === 'mastered'" role="status">Lesson mastered.</p>
-      <p v-else-if="lesson.progress.status === 'exhausted'" role="status">No more adaptive problems are available.</p>
-      <p v-if="!lesson.problems.length">No problems are available in this lesson yet.</p>
+      <button :disabled="busy" @click="lesson = null">{{ t.allLessons }}</button>
+      <h1 dir="auto">{{ languageText(lesson, 'title') }}</h1>
+      <p v-if="lesson.topics" dir="auto">{{ languageText(lesson, 'topics') }}</p>
+      <p aria-live="polite">{{ t.mastery }}: {{ percent.format(lesson.progress.mastery_percent / 100) }}</p>
+      <progress :aria-label="t.mastery" :value="lesson.progress.mastery_percent" max="100"></progress>
+      <p v-if="lesson.progress.status === 'mastered'" role="status">{{ t.mastered }}</p>
+      <p v-else-if="lesson.progress.status === 'exhausted'" role="status">{{ t.exhausted }}</p>
+      <p v-if="!lesson.problems.length">{{ t.noProblems }}</p>
       <button
         v-if="lesson.problems.some(problem => problem.has_variants)"
         :disabled="busy || variant >= 1000000"
         @click="openLesson(lesson, variant + 1)"
-      >Try another variant</button>
+      >{{ t.variant }}</button>
       <button v-if="lesson.problems.length" :disabled="busy" @click="browseProblems = !browseProblems">
-        {{ browseProblems ? 'Return to adaptive practice' : 'Browse all problems' }}
+        {{ browseProblems ? t.adaptive : t.browse }}
       </button>
       <details
         v-for="problem in displayedProblems" :id="'problem-' + problem.id" :key="problem.id"
         :open="!browseProblems"
       >
-        <summary>{{ problem.title }}</summary>
-        <LessonText v-if="problem.body" :text="problem.body" :problem-id="problem.id" />
+        <summary><bdi>{{ languageText(problem, 'title') }}</bdi></summary>
+        <LessonText v-if="problem.body" :text="languageText(problem, 'body')" :problem-id="problem.id" />
+        <article v-for="step in problem.steps" :key="step.id">
         <form
-          v-for="step in problem.steps" :key="step.id"
           @input="delete results[step.id]" @submit.prevent="submitAnswer(problem, step)"
         >
-          <LessonText :text="step.title" :problem-id="problem.id" />
+          <LessonText :id="'prompt-' + step.id" :text="languageText(step, 'title')" :problem-id="problem.id" />
           <LessonText v-if="step.body" :text="step.body" :problem-id="problem.id" />
           <fieldset v-if="step.choices.length">
-            <legend>Choose an answer</legend>
+            <legend :aria-describedby="'prompt-' + step.id">{{ t.choose }}</legend>
             <label v-for="(choice, index) in step.choices" :key="index" class="choice">
               <input v-model="drafts[step.id]" type="radio" :name="step.id" :value="choice">
-              <LessonText :text="choice" :problem-id="problem.id" />
+              <LessonText :text="languageText(step, 'choices')?.[index] ?? choice" :problem-id="problem.id" />
             </label>
           </fieldset>
           <template v-else-if="step.type === 'TextBox'">
-            <label>Answer <input v-model="drafts[step.id]" autocomplete="off" maxlength="200"></label>
+            <label>{{ t.answer }} <input v-model="drafts[step.id]" :aria-describedby="'prompt-' + step.id" dir="auto" autocomplete="off" maxlength="200"></label>
           </template>
-          <button v-if="step.gradable" :disabled="busy || !drafts[step.id]?.trim()" type="submit">Submit</button>
-          <p v-if="results[step.id]" role="status">{{ results[step.id].correct ? 'Correct' : 'Incorrect. Try again.' }}</p>
-          <p v-else-if="lesson.progress.solved_steps[problem.id]?.includes(step.id)">Previously solved</p>
+          <button v-if="step.gradable" :disabled="busy || !drafts[step.id]?.trim()" type="submit">{{ t.submit }}</button>
+          <p v-if="results[step.id]" role="status">{{ results[step.id].correct ? t.correct : t.incorrect }}</p>
+          <p v-else-if="lesson.progress.solved_steps[problem.id]?.includes(step.id)">{{ t.solved }}</p>
         </form>
-        <p v-if="problem.source || problem.license" class="attribution">
+        <div v-if="step.has_help" class="step-help">
+          <button
+            type="button" :disabled="busy" :aria-expanded="Boolean(help[step.id])"
+            @click="help[step.id] ? delete help[step.id] : requestHelp(problem, step, 'list')"
+          >{{ help[step.id] ? t.hideHints : t.hints }}</button>
+          <template v-if="help[step.id]">
+            <p>{{ t.helpCredit }}</p>
+            <div v-for="(item, index) in help[step.id]" :key="item.id">
+              <button
+                v-if="!item.opened" type="button" :disabled="busy || !item.available"
+                @click="requestHelp(problem, step, 'open', item)"
+              >{{ item.type === 'scaffold' ? t.scaffold : t.hint }} {{ (index + 1).toLocaleString(locale) }}</button>
+              <template v-else>
+                <h3 dir="auto">{{ languageText(item, 'title') }}</h3>
+                <LessonText :id="'hint-prompt-' + item.id" :text="languageText(item, 'text')" :problem-id="problem.id" />
+                <form v-if="item.type === 'scaffold' && !item.completed" @submit.prevent="requestHelp(problem, step, 'answer', item)">
+                  <fieldset v-if="item.choices.length">
+                    <legend>{{ t.choose }}</legend>
+                    <label v-for="(choice, choiceIndex) in item.choices" :key="choiceIndex" class="choice">
+                      <input v-model="helpDrafts[item.id]" type="radio" :name="item.id" :value="choice">
+                      <LessonText :text="choice" :problem-id="problem.id" />
+                    </label>
+                  </fieldset>
+                  <label v-else>{{ t.answer }} <input v-model="helpDrafts[item.id]" :aria-describedby="'hint-prompt-' + item.id" dir="auto" maxlength="200"></label>
+                  <button type="submit" :disabled="busy || !helpDrafts[item.id]?.trim()">{{ t.submit }}</button>
+                </form>
+                <p v-if="item.type === 'scaffold' && item.completed" role="status">{{ t.correct }}</p>
+                <p v-else-if="helpResults[item.id] === false" role="status">{{ t.incorrect }}</p>
+              </template>
+            </div>
+          </template>
+        </div>
+        </article>
+        <p v-if="problem.source || problem.license" class="attribution" dir="ltr">
           {{ problem.source }} {{ problem.license }}
         </p>
       </details>
       <button
         v-if="!browseProblems && lesson.progress.next_problem_id && activeProblem !== lesson.progress.next_problem_id"
         :disabled="busy" @click="activeProblem = lesson.progress.next_problem_id"
-      >Next problem</button>
+      >{{ t.next }}</button>
     </section>
   </main>
 </template>
@@ -226,6 +301,7 @@ body { margin: 0; }
 main { max-width: 46rem; margin: auto; padding: 2rem 1rem; }
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
 header a { color: #15574b; font-weight: 700; }
+.header-actions { display: flex; gap: .5rem; }
 main > form, section { background: white; padding: 1.5rem; border: 1px solid #d5e0dc; border-radius: .75rem; }
 main > form { max-width: 24rem; display: grid; gap: 1rem; }
 h1 { margin: 0; }
@@ -234,6 +310,9 @@ input, button { font: inherit; padding: .55rem .7rem; border-radius: .35rem; }
 input { border: 1px solid #6c837b; }
 button { justify-self: start; color: white; background: #15574b; border: 1px solid #15574b; cursor: pointer; }
 button:disabled { opacity: .6; cursor: default; }
+:focus-visible { outline: 3px solid #185ca8; outline-offset: 3px; }
+.skip-link { position: absolute; inset-inline-start: .75rem; inset-block-start: .75rem; z-index: 1; background: white; padding: .5rem; }
+.skip-link:not(:focus) { clip-path: inset(50%); }
 [role="alert"] { color: #922b24; }
 details { border-top: 1px solid #d5e0dc; padding: .8rem 0; }
 summary { cursor: pointer; font-weight: 600; }
@@ -243,4 +322,6 @@ summary { cursor: pointer; font-weight: 600; }
 .choice p { margin: .25rem 0; }
 details form { display: grid; gap: .5rem; margin-bottom: 1rem; }
 details form > p { margin: 0; }
+.step-help { margin-block: 0 1.25rem; }
+.step-help button { margin-block: .2rem; }
 </style>

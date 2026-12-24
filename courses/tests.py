@@ -96,8 +96,50 @@ class StudentSessionTests(TestCase):
         self.assertAlmostEqual(wrong, 0.11097560975609756)
         self.assertAlmostEqual(update_mastery(wrong, True, DEFAULT_PARAMETERS), 0.5761627906976745)
 
+    def test_authored_help_unlocks_in_order_and_marks_the_first_attempt_as_assisted(self):
+        student = get_user_model().objects.create_user("help-student")
+        course = Course.objects.create(slug="help", title="Help")
+        Enrollment.objects.create(student=student, course=course)
+        Lesson.objects.create(
+            course=course, source_id="rounding", title="Rounding", position=0,
+            learning_objectives={"rounding": 0.95},
+            problems=[{"id": "p1", "steps": [{
+                "id": "s1", "stepAnswer": ["23700"], "answerType": "arithmetic",
+                "knowledgeComponents": ["rounding"], "hints": {"DefaultPathway": [
+                    {"id": "h1", "type": "hint", "text": "Find the hundreds place."},
+                    {"id": "h2", "type": "scaffold", "dependencies": ["h1"],
+                     "text": "Which digit is in the hundreds place?", "hintAnswer": ["6"],
+                     "answerType": "arithmetic"},
+                    {"id": "h3", "type": "hint", "dependencies": ["h2"], "text": "Check the tens digit."},
+                ]},
+            }]}],
+        )
+        self.client.force_login(student)
+        path = "/api/courses/help/lessons/rounding/"
+        problem = self.client.get(path).json()["problems"][0]
+        payload = {"variant_token": problem["variant_token"], "step_id": "s1"}
+
+        def help_request(**fields):
+            return self.client.post(path + "help/", payload | fields, content_type="application/json")
+
+        self.assertNotContains(help_request(action="list"), "hundreds place")
+        self.assertEqual(help_request(action="open", hint_id="h2").status_code, 400)
+        self.assertTrue(help_request(action="open", hint_id="h1").json()["hints"][1]["available"])
+        self.assertNotContains(help_request(action="open", hint_id="h2"), "hintAnswer")
+        self.assertFalse(help_request(action="answer", hint_id="h2", answer="5").json()["hints"][2]["available"])
+        self.assertTrue(help_request(action="answer", hint_id="h2", answer="۶").json()["hints"][2]["available"])
+        self.assertTrue(help_request(action="list").json()["hints"][1]["completed"])
+        result = self.client.post(path + "attempts/", payload | {
+            "request_id": str(uuid4()), "answer": "23700",
+        }, content_type="application/json").json()
+        self.assertTrue(result["correct"])
+        self.assertTrue(Attempt.objects.get(student=student).used_help)
+        self.assertAlmostEqual(result["progress"]["mastery"]["rounding"], 0.11097560975609756)
+
     def test_arithmetic_and_original_variant_reference_values(self):
         self.assertTrue(grade_answer("23,700", ["$$23700$$"], "arithmetic"))
+        self.assertTrue(grade_answer("۲۳٬۷۰۰", ["$$23700$$"], "arithmetic"))
+        self.assertTrue(grade_answer("٠٫٥", ["0.5"], "arithmetic"))
         self.assertTrue(grade_answer("237 * 100", ["$$23700$$"], "arithmetic"))
         self.assertTrue(grade_answer(r"\frac{1}{2}", ["0.5"], "arithmetic"))
         self.assertFalse(grade_answer("23600", ["$$23700$$"], "arithmetic"))

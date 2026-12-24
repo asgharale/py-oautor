@@ -35,14 +35,16 @@ def lesson_progress(student, lesson):
         return mastery.get(skill, parameters(skill)["probMastery"])
 
     attempts = Attempt.objects.filter(student=student, lesson=lesson).order_by("pk")
-    for problem_id, step_id, correct in attempts.values_list("problem_id", "step_id", "correct"):
+    for problem_id, step_id, correct, used_help in attempts.values_list(
+        "problem_id", "step_id", "correct", "used_help",
+    ):
         step = problems.get(problem_id, {}).get(step_id)
         if step is None:
             continue
         key = (problem_id, step_id)
         if key not in observed:
             for skill in dict.fromkeys(step.get("knowledgeComponents") or []):
-                mastery[skill] = update_mastery(probability(skill), correct, parameters(skill))
+                mastery[skill] = update_mastery(probability(skill), correct and not used_help, parameters(skill))
             observed.add(key)
         if correct:
             solved.setdefault(problem_id, set()).add(step_id)

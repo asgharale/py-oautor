@@ -1,0 +1,39 @@
+export const messages = {
+  en: {
+    skip: 'Skip to main content',
+    signIn: 'Sign in', signOut: 'Sign out', username: 'Username', password: 'Password',
+    connecting: 'Connecting…', loading: 'Loading…', retry: 'Retry',
+    courses: 'Your courses', reloadCourses: 'Reload courses', noCourses: 'You’re not enrolled in any courses yet.',
+    allCourses: 'All courses', noLessons: 'No lessons are available yet.', allLessons: 'All lessons',
+    mastery: 'Lesson mastery', mastered: 'Lesson mastered.', exhausted: 'No more adaptive problems are available.',
+    noProblems: 'No problems are available in this lesson yet.', variant: 'Try another variant',
+    browse: 'Browse all problems', adaptive: 'Return to adaptive practice', next: 'Next problem',
+    choose: 'Choose an answer', answer: 'Answer', submit: 'Submit',
+    correct: 'Correct', incorrect: 'Incorrect. Try again.', solved: 'Previously solved',
+    hints: 'Hints', hideHints: 'Hide hints', hint: 'Hint', scaffold: 'Guided step',
+    helpCredit: 'Opening a hint before your first answer removes mastery credit for that step.',
+    figure: 'Problem figure', serverError: 'The server could not complete your request.',
+    invalidCredentials: 'Invalid username or password.', missingCredentials: 'Enter a username and password.',
+  },
+  fa: {
+    skip: 'رفتن به محتوای اصلی',
+    signIn: 'ورود', signOut: 'خروج', username: 'نام کاربری', password: 'رمز عبور',
+    connecting: 'در حال اتصال…', loading: 'در حال بارگذاری…', retry: 'تلاش دوباره',
+    courses: 'دوره‌های من', reloadCourses: 'بارگذاری دوبارهٔ دوره‌ها', noCourses: 'هنوز در هیچ دوره‌ای ثبت‌نام نکرده‌اید.',
+    allCourses: 'همهٔ دوره‌ها', noLessons: 'هنوز درسی برای این دوره در دسترس نیست.', allLessons: 'همهٔ درس‌ها',
+    mastery: 'تسلط بر درس', mastered: 'به تسلط لازم در این درس رسیدید.', exhausted: 'تمرین تطبیقی دیگری در دسترس نیست.',
+    noProblems: 'هنوز تمرینی برای این درس در دسترس نیست.', variant: 'تمرین با مقادیر تازه',
+    browse: 'مشاهدهٔ همهٔ تمرین‌ها', adaptive: 'بازگشت به تمرین تطبیقی', next: 'تمرین بعدی',
+    choose: 'یک پاسخ انتخاب کنید', answer: 'پاسخ', submit: 'ثبت پاسخ',
+    correct: 'درست است', incorrect: 'نادرست است. دوباره تلاش کنید.', solved: 'قبلاً حل شده است',
+    hints: 'راهنمایی‌ها', hideHints: 'پنهان کردن راهنمایی‌ها', hint: 'راهنمایی', scaffold: 'گام راهنما',
+    helpCredit: 'اگر پیش از نخستین پاسخ راهنمایی را باز کنید، برای آن گام امتیاز تسلط نمی‌گیرید.',
+    figure: 'تصویر تمرین', serverError: 'در انجام درخواست مشکلی پیش آمد.',
+    invalidCredentials: 'نام کاربری یا رمز عبور نادرست است.', missingCredentials: 'نام کاربری و رمز عبور را وارد کنید.',
+  },
+}
+
+export function localizeError(detail, locale) {
+  const key = Object.keys(messages.en).find(item => messages.en[item] === detail)
+  return messages[locale][key ?? 'serverError']
+}

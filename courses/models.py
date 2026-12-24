@@ -50,9 +50,29 @@ class Attempt(models.Model):
     variant = models.PositiveIntegerField()
     answer = models.TextField()
     correct = models.BooleanField()
+    used_help = models.BooleanField(default=False)
     submitted_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["student", "request_id"], name="unique_attempt_request"),
+        ]
+
+
+class StepHelp(models.Model):
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.CASCADE)
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE)
+    problem_id = models.CharField(max_length=100)
+    step_id = models.CharField(max_length=100)
+    variant = models.PositiveIntegerField()
+    version = models.CharField(max_length=64)
+    opened = models.JSONField(default=list)
+    completed = models.JSONField(default=list)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["enrollment", "lesson", "problem_id", "step_id", "variant", "version"],
+                name="unique_step_help_variant",
+            ),
         ]

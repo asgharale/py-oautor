@@ -7,6 +7,7 @@ from fractions import Fraction
 
 PLACEHOLDER = re.compile(r"@\{([^{}]+)\}")
 SCALE = 2 ** 32
+LOCALIZED_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫٬", "01234567890123456789.,")
 
 
 def original_choice(seed, count):
@@ -53,6 +54,7 @@ def substitute(text, variables):
 
 
 def normalize(text):
+    text = text.translate(LOCALIZED_DIGITS)
     text = re.sub(r"\s+", "", text).replace(r"\left", "").replace(r"\right", "").replace("$", "")
     return text.replace(r"\times", "*").replace(r"\cdot", "*").replace("×", "*")
 

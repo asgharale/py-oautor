@@ -10,6 +10,7 @@ const props = defineProps({
   text: { type: String, required: true },
   problemId: { type: String, required: true },
 })
+const language = computed(() => /[\u0600-\u06ff]/u.test(props.text) ? 'fa' : 'en')
 const markdown = new MarkdownIt({ html: false })
   .use(texmath, { engine: katex, delimiters: 'dollars', katexOptions: { trust: false } })
 const html = computed(() => {
@@ -22,5 +23,9 @@ const html = computed(() => {
 </script>
 
 <template>
-  <div class="lesson-text" v-html="html"></div>
+  <div class="lesson-text" dir="auto" :lang="language" v-html="html"></div>
 </template>
+
+<style scoped>
+.lesson-text :deep(.katex) { direction: ltr; unicode-bidi: isolate; }
+</style>
