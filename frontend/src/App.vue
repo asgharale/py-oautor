@@ -2,9 +2,9 @@
 import { computed, defineAsyncComponent, onMounted, ref, watchEffect } from 'vue'
 import { localizeError, messages } from './locales'
 
-const LessonText = defineAsyncComponent(() => import('./LessonText.vue'))
+import LessonText from './LessonText.vue'
 const TutorPanel = defineAsyncComponent(() => import('./TutorPanel.vue'))
-const ReadAloud = defineAsyncComponent(() => import('./ReadAloud.vue'))
+import ReadAloud from './ReadAloud.vue'
 const locale = ref(localStorage.getItem('pyoautor-language') === 'en' ? 'en' : 'fa')
 const t = computed(() => messages[locale.value])
 const languageText = (item, key) => (locale.value === 'fa' ? item.translation_fa?.[key] : null) ?? item[key]
@@ -200,6 +200,11 @@ async function requestSpeech(problem, step, part, hintId) {
   return response.blob()
 }
 
+function attribution(value) {
+  const match = /^(https?:\/\/[^\s<>]+)\s*(?:<([^<>]+)>)?$/i.exec(value.trim())
+  return match ? { url: match[1], label: match[2] || match[1] } : { label: value }
+}
+
 onMounted(initialize)
 </script>
 
@@ -207,7 +212,7 @@ onMounted(initialize)
   <a class="skip-link" href="#main-content">{{ t.skip }}</a>
   <main id="main-content" tabindex="-1">
     <header>
-      <a href="/">PyOAutor</a>
+      <a class="brand" href="/" dir="ltr"><span class="brand-mark" aria-hidden="true">π</span>PyOAutor</a>
       <div class="header-actions">
         <button type="button" :lang="locale === 'fa' ? 'en' : 'fa'" @click="locale = locale === 'fa' ? 'en' : 'fa'">
           {{ locale === 'fa' ? 'English' : 'فارسی' }}
@@ -248,10 +253,11 @@ onMounted(initialize)
         </li>
       </ul>
     </section>
-    <section v-else-if="session?.username">
+    <section v-else-if="session?.username" class="lesson">
+      <div class="lesson-head">
       <button :disabled="busy" @click="lesson = null">{{ t.allLessons }}</button>
-      <h1 dir="auto">{{ languageText(lesson, 'title') }}</h1>
-      <p v-if="lesson.topics" dir="auto">{{ languageText(lesson, 'topics') }}</p>
+      <p class="lesson-number">{{ languageText(lesson, 'title') }}</p>
+      <h1 dir="auto">{{ languageText(lesson, 'topics') || languageText(lesson, 'title') }}</h1>
       <ReadAloud
         v-if="lesson.speech_available && firstProblem" :key="lesson.source_id"
         :label="t.listenIntro" :loading="t.loadingSpeech" :unavailable="t.speechUnavailable"
@@ -259,6 +265,8 @@ onMounted(initialize)
       />
       <p aria-live="polite">{{ t.mastery }}: {{ percent.format(lesson.progress.mastery_percent / 100) }}</p>
       <progress :aria-label="t.mastery" :value="lesson.progress.mastery_percent" max="100"></progress>
+      </div>
+      <div class="lesson-tools">
       <p v-if="lesson.progress.status === 'mastered'" role="status">{{ t.mastered }}</p>
       <p v-else-if="lesson.progress.status === 'exhausted'" role="status">{{ t.exhausted }}</p>
       <p v-if="!lesson.problems.length">{{ t.noProblems }}</p>
@@ -271,13 +279,15 @@ onMounted(initialize)
       <button v-if="lesson.problems.length" :disabled="busy" @click="browseProblems = !browseProblems">
         {{ browseProblems ? t.adaptive : t.browse }}
       </button>
+      </div>
       <details
         v-for="problem in displayedProblems" :id="'problem-' + problem.id" :key="problem.id"
         :open="!browseProblems"
       >
         <summary><bdi>{{ languageText(problem, 'title') }}</bdi></summary>
         <LessonText v-if="problem.body" :text="languageText(problem, 'body')" :problem-id="problem.id" />
-        <article v-for="step in problem.steps" :key="step.id">
+        <article v-for="(step, stepIndex) in problem.steps" :key="step.id">
+        <p class="step-index">{{ locale === 'fa' ? 'گام' : 'Step' }} {{ (stepIndex + 1).toLocaleString(locale) }} / {{ problem.steps.length.toLocaleString(locale) }}</p>
         <form
           @input="delete results[step.id]" @submit.prevent="submitAnswer(problem, step)"
         >
@@ -345,9 +355,13 @@ onMounted(initialize)
           :request="(action, message) => requestTutor(problem, step, action, message)"
         />
         </article>
-        <p v-if="problem.source || problem.license" class="attribution" dir="ltr">
-          {{ problem.source }} {{ problem.license }}
-        </p>
+        <footer v-if="problem.source || problem.license" class="attribution">
+          <span>{{ locale === 'fa' ? 'منبع تمرین' : 'Source' }}</span>
+          <template v-for="entry in [problem.source, problem.license].filter(Boolean).map(attribution)" :key="entry.label">
+            <a v-if="entry.url" :href="entry.url" dir="auto">{{ entry.label }}</a>
+            <bdi v-else>{{ entry.label }}</bdi>
+          </template>
+        </footer>
       </details>
       <button
         v-if="!browseProblems && lesson.progress.next_problem_id && activeProblem !== lesson.progress.next_problem_id"
@@ -357,33 +371,4 @@ onMounted(initialize)
   </main>
 </template>
 
-<style>
-:root { font-family: system-ui, sans-serif; color: #172f2c; background: #f3f6f3; }
-body { margin: 0; }
-main { max-width: 46rem; margin: auto; padding: 2rem 1rem; }
-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
-header a { color: #15574b; font-weight: 700; }
-.header-actions { display: flex; gap: .5rem; }
-main > form, section { background: white; padding: 1.5rem; border: 1px solid #d5e0dc; border-radius: .75rem; }
-main > form { max-width: 24rem; display: grid; gap: 1rem; }
-h1 { margin: 0; }
-label { display: grid; gap: .35rem; }
-input, button { font: inherit; padding: .55rem .7rem; border-radius: .35rem; }
-input { border: 1px solid #6c837b; }
-button { justify-self: start; color: white; background: #15574b; border: 1px solid #15574b; cursor: pointer; }
-button:disabled { opacity: .6; cursor: default; }
-:focus-visible { outline: 3px solid #185ca8; outline-offset: 3px; }
-.skip-link { position: absolute; inset-inline-start: .75rem; inset-block-start: .75rem; z-index: 1; background: white; padding: .5rem; }
-.skip-link:not(:focus) { clip-path: inset(50%); }
-[role="alert"] { color: #922b24; }
-details { border-top: 1px solid #d5e0dc; padding: .8rem 0; }
-summary { cursor: pointer; font-weight: 600; }
-.lesson-text img { max-width: 100%; }
-.attribution { font-size: .85rem; overflow-wrap: anywhere; }
-.choice { display: flex; align-items: baseline; gap: .5rem; }
-.choice p { margin: .25rem 0; }
-details form { display: grid; gap: .5rem; margin-bottom: 1rem; }
-details form > p { margin: 0; }
-.step-help { margin-block: 0 1.25rem; }
-.step-help button { margin-block: .2rem; }
-</style>
+<style src="./workspace.css"></style>

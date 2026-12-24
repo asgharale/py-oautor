@@ -1,0 +1,67 @@
+:root {
+  font: 16px/1.75 Tahoma, "Segoe UI", sans-serif;
+  color: #172f34;
+  background: #f5f4ed;
+  --ink: #114f47;
+  --line: #d3ddd4;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(100% - 2rem, 55rem); margin: auto; padding-bottom: 4rem; }
+header, .header-actions, .attribution, .lesson-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+header { min-height: 5rem; justify-content: space-between; border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; }
+.brand { display: inline-flex; gap: .5rem; align-items: center; font: bold 1.4rem Georgia, serif; text-decoration: none; color: var(--ink); }
+.brand-mark { display: grid; place-items: center; width: 2rem; height: 2rem; background: var(--ink); color: #fff; border-radius: .6rem; }
+button, input, textarea { font: inherit; }
+button { min-height: 2.6rem; padding: .38rem 1rem; border: 1px solid #99b5ac; border-radius: .55rem; background: #fff; color: var(--ink); cursor: pointer; }
+button:hover:enabled { background: #e6f3eb; }
+button[type=submit] { background: var(--ink); border-color: var(--ink); color: white; font-weight: bold; }
+button[type=submit]:hover:enabled { background: #093d35; }
+button:disabled { background: #e4e9e5; border-color: #cbd6cf; color: #4a6057; cursor: default; }
+:focus-visible { outline: 3px solid #2260af; outline-offset: 3px; }
+.skip-link { position: absolute; inset-inline-start: .5rem; top: .5rem; z-index: 1; background: white; padding: .6rem; }
+.skip-link:not(:focus) { clip-path: inset(50%); }
+section:not(.lesson), main > form, details { background: #fff; border: 1px solid var(--line); border-radius: 1rem; padding: clamp(1rem, 4vw, 2rem); }
+main > form { display: grid; gap: 1rem; max-width: 28rem; margin: 3rem auto; }
+label { display: grid; gap: .4rem; }
+input:not([type=radio]), textarea { min-width: 0; width: 100%; padding: .65rem; border: 1px solid #83988e; border-radius: .5rem; }
+h1 { margin: .4rem 0 1rem; font-size: clamp(1.55rem,4vw,2.3rem); line-height: 1.5; }
+ul { padding-inline-start: 1.3rem; }
+.lesson-head { padding: clamp(1.25rem,4vw,2.5rem); color: #fff; border-radius: 1.1rem; background: linear-gradient(115deg,#235c56,#173e3c); }
+.lesson-head button { color: #fff; background: transparent; border-color: #88aaa0; }
+.lesson-head button:hover:enabled { background: #315d56; }
+.lesson-number { margin-block: 1rem 0; color: #d3e6dc; }
+.lesson-head p[aria-live] { margin: 1rem 0 .25rem; }
+progress { appearance: none; width: min(100%,23rem); height: .6rem; border: 0; border-radius: 1rem; overflow: hidden; background: #56756f; color: #f6d580; }
+progress::-webkit-progress-bar { background: #56756f; }
+progress::-webkit-progress-value { background: #f6d580; }
+progress::-moz-progress-bar { background: #f6d580; }
+.lesson-tools { margin-block: 1rem; }
+.lesson-tools p { width: 100%; margin: 0; color: #465e58; font-size: .9rem; }
+details { margin-block: .8rem; }
+summary { cursor: pointer; color: var(--ink); font-size: 1.25rem; font-weight: bold; }
+article { border-top: 1px solid var(--line); margin-top: 1.25rem; padding-top: 1rem; }
+.step-index { font-size: .83rem; font-weight: bold; color: #47665d; margin: 0 0 .4rem; }
+article form { display: grid; gap: .75rem; }
+article form > button { justify-self: start; }
+.lesson-text { min-width: 0; overflow-wrap: anywhere; }
+.lesson-text p { margin: .3rem 0; }
+.lesson-text img, audio { max-width: 100%; }
+.plain-text { white-space: pre-line; }
+article form > .lesson-text:first-child { font-size: 1.12rem; font-weight: bold; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap: .55rem; }
+legend { margin-bottom: .5rem; color: #435c57; }
+.choice { display: flex; align-items: center; gap: .7rem; border: 1px solid #c3d1c9; border-radius: .65rem; padding: .65rem .85rem; cursor: pointer; }
+.choice:hover, .choice:has(input:checked) { background: #e6f3eb; border-color: #40876d; }
+.choice input { flex: none; width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--ink); }
+.step-help, .tutor-panel { margin-block: .65rem; }
+.attribution { margin-top: 1.4rem; padding-top: .8rem; border-top: 1px solid var(--line); font-size: .85rem; }
+a { color: var(--ink); }
+[role=alert] { color: #952e1e; }
+@media (max-width: 32rem) {
+  main { width: calc(100% - 1.25rem); }
+  header { gap: .4rem; }
+  .header-actions { gap: .3rem; }
+  .header-actions button { padding-inline: .65rem; }
+  fieldset { grid-template-columns: 1fr; }
+}
