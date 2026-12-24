@@ -188,3 +188,20 @@ class TutorTurn(models.Model):
             models.UniqueConstraint(fields=["enrollment", "request_id"], name="unique_tutor_request"),
         ]
         indexes = [models.Index(fields=["enrollment", "created_at"], name="tutor_turn_recent")]
+
+
+class CanvasIdentity(models.Model):
+    issuer = models.URLField(max_length=255)
+    client_id = models.CharField(max_length=255)
+    subject = models.CharField(max_length=255)
+    student = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["issuer", "client_id", "subject"], name="unique_canvas_identity"),
+        ]
+
+
+class CanvasLaunch(models.Model):
+    nonce = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)

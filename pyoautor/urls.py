@@ -2,8 +2,11 @@ from django.contrib import admin
 from django.urls import path
 
 from courses import views
+from courses import canvas
 
 urlpatterns = [
+    path("api/canvas/login/", canvas.initiate),
+    path("api/canvas/launch/", canvas.launch),
     path("admin/", admin.site.urls),
     path("api/session/", views.session),
     path("api/session/login/", views.sign_in),

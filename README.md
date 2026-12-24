@@ -76,3 +76,24 @@ The tutor receives the visible problem, a lesson mastery percentage, and recent 
 Install the optional Python dependencies from `requirements-tts.txt`. Download a Persian Piper voice, for example `python -m piper_tts.download_voices --data-dir /opt/pyoautor/.venv/voices fa_IR-ganji-medium`. Set `PYOAUTOR_TTS_MODEL` to the absolute path of the ONNX file. Its matching ONNX JSON must be in the same directory. Restart Django after configuration. The [Ganji voice model card](https://huggingface.co/rhasspy/piper-voices/blob/main/fa/fa_IR/ganji/medium/MODEL_CARD) identifies the voice as Iranian Persian and CC0.
 
 Once installed, the read-aloud engine runs locally without a speech API. It reads the reference lesson introduction, prompts, choices, and opened hints and scaffolds. The backend builds narration from the same Persian curriculum text and expands numbers and common math symbols. Audio controls are shown when a voice is configured for the reference lesson.
+
+## Canvas launch pilot
+
+Register PyOAutor as an LTI 1.3 tool for a Canvas test course. Set the OIDC initiation URL to
+`https://balochat.ir/api/canvas/login/` and set both the target link and allowed redirect URI to
+`https://balochat.ir/api/canvas/launch/`. Open the external tool in a new tab to use the ordinary
+PyOAutor session cookie. This pilot supports resource-link launches for students.
+
+Set the following server variables in `/etc/pyoautor/app.env` and restart PyOAutor. Use the exact
+issuer, authorization URL, and platform JWKS URL from the chosen Canvas environment.
+
+| Variable suffix after `PYOAUTOR_CANVAS_` | Value |
+|---|---|
+| `ISSUER`, `AUTHORIZATION`, `JWKS` | Canvas platform issuer, authorization endpoint, and public key set URL |
+| `CLIENT_ID`, `DEPLOYMENT` | Canvas developer key client ID and installation deployment ID |
+| `LAUNCH` | Exact target and redirect URL above |
+| `COURSE`, `LESSON` | `elementary-algebra` and `2WuEiR1X-8H3f-DqjgOgrf33` for the Persian pilot |
+
+A valid learner launch creates a separate passwordless PyOAutor account and enrolls it in the configured
+course. Launches stay disabled until these settings are present. Assignment linking, launch in an iframe,
+Deep Linking, and grade passback are outside this pilot. See the [Canvas LTI launch documentation](https://www.oauth.instructure.com/doc/api/file.lti_launch_overview.html).

@@ -65,6 +65,10 @@ PYOAUTOR_AI_KEY = os.environ.get("OPENAI_API_KEY", "")
 PYOAUTOR_AI_MODEL = os.environ.get("PYOAUTOR_AI_MODEL", "")
 PYOAUTOR_AI_BASE_URL = os.environ.get("PYOAUTOR_AI_BASE_URL", "https://api.openai.com/v1")
 PYOAUTOR_TTS_MODEL = os.environ.get("PYOAUTOR_TTS_MODEL", "")
+PYOAUTOR_CANVAS = {
+    name: os.environ.get("PYOAUTOR_CANVAS_" + name.upper(), "")
+    for name in ("issuer", "authorization", "jwks", "launch", "client_id", "deployment", "course", "lesson")
+}
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
