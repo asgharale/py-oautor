@@ -54,3 +54,13 @@ Adaptive practice estimates mastery per student and lesson from the first graded
 The learner interface defaults to Persian and right-to-left layout. The language switch remembers English or Persian on the device. Math stays left-to-right, and grading accepts Persian and Arabic-Indic digits and separators. Lesson 1.1 has Persian titles, prompts, option labels, and authored help for all 30 problems. Other courses use their source language where no translation is defined. Grading still uses the original option values.
 
 Open **Hints** on a question to use its authored default pathway. Opening a hint unlocks dependent items. A scaffold must be answered correctly to unlock its dependents. Help progress is saved per student and variant. Opening a hint before the first graded answer causes BKT to treat that first answer as an incorrect observation, even when the answer completes the step.
+
+## Staff tools and lesson experiments
+
+Django Admin uses Persian and right-to-left layout. Staff with the appropriate view permissions can filter tutor events and export selected rows as UTF-8 CSV. The enrollment list exports lesson progress for selected students. Event rows track lesson opens, graded attempts, help use, mastery, and experiment assignments. They omit submitted answer text.
+
+To run an A/B experiment, create two lessons in the same course. In Django Admin, select the two lessons and the B allocation percentage, enable the experiment, and share its common lesson link. The existing course enrollment controls access. Each student's first access to the common link saves their branch, which remains stable if the allocation percentage changes. The alternate branch is hidden from the course list while the experiment is active.
+
+## Balochat production routes
+
+PyOAutor serves the root of `balochat.ir` and `www.balochat.ir`. Copylover uses `/copylover/` on both hosts and is routed by `/etc/nginx/snippets/copylover-balochat.conf`. Keep that include in the enabled Balochat site file. After checking out the reviewed release under `/opt/pyoautor`, run `sh scripts/deploy-balochat.sh <short-revision>`. It updates PyOAutor's own service and static files and checks both sites before and after deployment.

@@ -17,7 +17,8 @@ from rest_framework.response import Response
 
 from .adaptive import lesson_progress
 from .assessment import choose_variables, grade_answer, substitute
-from .models import Attempt, Course, Enrollment, Lesson, StepHelp
+from .experiments import assigned_lesson
+from .models import Attempt, Course, Enrollment, Lesson, LessonExperiment, StepHelp, TutorEvent
 from . import persian
 
 
@@ -165,10 +166,20 @@ class EnrolledLessons:
 class LessonList(EnrolledLessons, generics.ListAPIView):
     serializer_class = LessonSummarySerializer
 
+    def get_queryset(self):
+        treatment_ids = LessonExperiment.objects.filter(enabled=True).values("treatment_id")
+        return super().get_queryset().exclude(pk__in=treatment_ids)
+
 
 class LessonDetail(EnrolledLessons, generics.RetrieveAPIView):
     serializer_class = LessonSerializer
     lookup_field = "source_id"
+
+    def retrieve(self, request, *args, **kwargs):
+        lesson = assigned_lesson(request.user, self.get_object())
+        data = self.get_serializer(lesson).data
+        TutorEvent.objects.create(student=request.user, lesson=lesson, kind=TutorEvent.Kind.LESSON_OPEN)
+        return Response(data)
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
@@ -199,6 +210,7 @@ def resolve_step(request, course_slug, source_id, data):
     lesson = get_object_or_404(
         Lesson, course=enrollment.course, source_id=source_id,
     )
+    lesson = assigned_lesson(request.user, lesson)
     try:
         student_id, lesson_id, problem_id, variant, version = signing.loads(
             data["variant_token"], salt="lesson-variant",
@@ -239,7 +251,7 @@ def submit_attempt(request, course_slug, source_id):
         "variant": help_key["variant"], "answer": data["answer"],
     }
     used_help = StepHelp.objects.filter(**help_key).exclude(opened=[]).exists()
-    attempt, _ = Attempt.objects.get_or_create(
+    attempt, created = Attempt.objects.get_or_create(
         student=request.user, request_id=data["request_id"],
         defaults=fields | {
             "correct": grade_answer(data["answer"], answers, step.get("answerType")),
@@ -248,7 +260,18 @@ def submit_attempt(request, course_slug, source_id):
     )
     if any(getattr(attempt, key) != value for key, value in fields.items()):
         return Response({"detail": "This submission ID has already been used."}, status=status.HTTP_409_CONFLICT)
-    return Response({"correct": attempt.correct, "progress": lesson_progress(request.user, lesson)})
+    progress = lesson_progress(request.user, lesson)
+    if created:
+        TutorEvent.objects.create(
+            student=request.user, lesson=lesson, kind=TutorEvent.Kind.ANSWER,
+            payload={
+                "attempt_id": attempt.pk, "problem_id": attempt.problem_id, "step_id": attempt.step_id,
+                "correct": attempt.correct, "used_help": attempt.used_help, "mastery_percent": progress["mastery_percent"],
+            },
+        )
+        if progress["status"] == "mastered":
+            TutorEvent.objects.get_or_create(student=request.user, lesson=lesson, kind=TutorEvent.Kind.MASTERY)
+    return Response({"correct": attempt.correct, "progress": progress})
 
 
 class HelpRequest(StepRequest):
@@ -268,6 +291,7 @@ def step_help(request, course_slug, source_id):
     progress = StepHelp.objects.filter(**help_key).first()
     opened = set(progress.opened if progress else [])
     completed = set(progress.completed if progress else [])
+    original_opened, original_completed = opened.copy(), completed.copy()
     correct = None
     if data["action"] != "list":
         hint = next((item for item in pathway if item["id"] == data.get("hint_id")), None)
@@ -289,6 +313,16 @@ def step_help(request, course_slug, source_id):
         StepHelp.objects.update_or_create(
             **help_key, defaults={"opened": sorted(opened), "completed": sorted(completed)},
         )
+        kind = None
+        if hint_id in opened - original_opened:
+            kind = TutorEvent.Kind.HINT
+        elif hint_id in completed - original_completed:
+            kind = TutorEvent.Kind.SCAFFOLD
+        if kind is not None:
+            TutorEvent.objects.create(
+                student=request.user, lesson=help_key["lesson"], kind=kind,
+                payload={"problem_id": help_key["problem_id"], "step_id": step["id"], "hint_id": hint_id},
+            )
     hints = []
     for hint in pathway:
         hint_id = hint["id"]

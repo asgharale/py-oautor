@@ -6,7 +6,7 @@ from django.test import Client, TestCase
 
 from .adaptive import DEFAULT_PARAMETERS, update_mastery
 from .assessment import grade_answer, original_choice
-from .models import Attempt, Course, Enrollment, Lesson
+from .models import Attempt, Course, Enrollment, ExperimentAssignment, Lesson, LessonExperiment, TutorEvent
 from .persian import display_help
 
 
@@ -84,6 +84,9 @@ class StudentSessionTests(TestCase):
         for _ in range(2):
             self.assertTrue(self.client.post(path + "attempts/", request, content_type="application/json").json()["correct"])
         self.assertEqual(Attempt.objects.count(), 1)
+        event = TutorEvent.objects.get(kind=TutorEvent.Kind.ANSWER)
+        self.assertNotIn("answer", event.payload)
+        self.assertTrue(event.payload["correct"])
         request["answer"] = "999"
         self.assertEqual(self.client.post(path + "attempts/", request, content_type="application/json").status_code, 409)
         request["request_id"] = str(uuid4())
@@ -153,6 +156,49 @@ class StudentSessionTests(TestCase):
         self.assertTrue(result["correct"])
         self.assertTrue(Attempt.objects.get(student=student).used_help)
         self.assertAlmostEqual(result["progress"]["mastery"]["rounding"], 0.11097560975609756)
+        self.assertEqual(TutorEvent.objects.filter(kind=TutorEvent.Kind.HINT).count(), 2)
+        self.assertEqual(TutorEvent.objects.filter(kind=TutorEvent.Kind.SCAFFOLD).count(), 1)
+
+    def test_shared_experiment_link_preserves_assignment_and_blocks_other_branch(self):
+        user = get_user_model()
+        students = [user.objects.create_user(name) for name in ("assigned-b", "assigned-a")]
+        course = Course.objects.create(slug="exp", title="آزمایش")
+        for student in students:
+            Enrollment.objects.create(student=student, course=course)
+        control = Lesson.objects.create(course=course, source_id="control", title="گروه A", position=0)
+        treatment = Lesson.objects.create(course=course, source_id="treatment", title="گروه B", position=1)
+        experiment = LessonExperiment.objects.create(
+            name="آزمایش نمونه", control=control, treatment=treatment, treatment_percent=100, enabled=True,
+        )
+        path = "/api/courses/exp/lessons/"
+        self.client.force_login(students[0])
+        self.assertEqual([lesson["source_id"] for lesson in self.client.get(path).json()], ["control"])
+        self.assertEqual(self.client.get(path + "treatment/").status_code, 404)
+        self.assertEqual(self.client.get(path + "control/").json()["source_id"], "treatment")
+        experiment.treatment_percent = 0
+        experiment.save(update_fields=["treatment_percent"])
+        self.assertEqual(self.client.get(path + "control/").json()["source_id"], "treatment")
+        self.client.force_login(students[1])
+        self.assertEqual(self.client.get(path + "control/").json()["source_id"], "control")
+        self.assertEqual(self.client.get(path + "treatment/").status_code, 404)
+        self.assertEqual(ExperimentAssignment.objects.count(), 2)
+        self.assertEqual(TutorEvent.objects.filter(kind=TutorEvent.Kind.ASSIGNMENT).count(), 2)
+
+    def test_persian_staff_event_export_requires_staff_permission(self):
+        user = get_user_model()
+        student = user.objects.create_user("=csv")
+        course = Course.objects.create(slug="csv", title="دوره")
+        lesson = Lesson.objects.create(course=course, source_id="lesson", title="درس", position=0)
+        event = TutorEvent.objects.create(student=student, lesson=lesson, kind=TutorEvent.Kind.LESSON_OPEN)
+        path = "/admin/courses/tutorevent/"
+        self.client.force_login(student)
+        self.assertEqual(self.client.get(path).status_code, 302)
+        self.client.force_login(user.objects.create_superuser("staff"))
+        self.assertContains(self.client.get(path), 'dir="rtl"')
+        response = self.client.post(path, {"action": "export_events", "_selected_action": str(event.pk)})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Content-Disposition"], 'attachment; filename="tutor-events.csv"')
+        self.assertIn("'=csv", response.content.decode("utf-8-sig"))
 
     def test_arithmetic_and_original_variant_reference_values(self):
         self.assertTrue(grade_answer("23,700", ["$$23700$$"], "arithmetic"))

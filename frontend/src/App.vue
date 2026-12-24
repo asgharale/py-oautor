@@ -58,6 +58,13 @@ async function run(action) {
 
 async function loadCourses() {
   courses.value = await api('courses/')
+  const link = new URLSearchParams(location.search)
+  const selectedCourse = courses.value.find(item => item.slug === link.get('course'))
+  if (selectedCourse && link.has('lesson')) {
+    await loadCourse(selectedCourse)
+    const selectedLesson = lessons.value.find(item => item.source_id === link.get('lesson'))
+    if (selectedLesson) await loadLesson(selectedLesson)
+  }
 }
 
 function initialize() {
@@ -101,26 +108,30 @@ function signOut() {
 }
 
 function openCourse(selected) {
-  return run(async () => {
-    lessons.value = await api(`courses/${encodeURIComponent(selected.slug)}/lessons/`)
-    course.value = selected
-  })
+  return run(() => loadCourse(selected))
+}
+
+async function loadCourse(selected) {
+  lessons.value = await api(`courses/${encodeURIComponent(selected.slug)}/lessons/`)
+  course.value = selected
+}
+
+async function loadLesson(selected, number = 0) {
+  const slug = encodeURIComponent(course.value.slug)
+  const source = encodeURIComponent(selected.source_id)
+  lesson.value = await api(`courses/${slug}/lessons/${source}/?variant=${number}`)
+  variant.value = number
+  activeProblem.value = lesson.value.progress.next_problem_id
+  browseProblems.value = false
+  drafts.value = {}
+  results.value = {}
+  help.value = {}
+  helpDrafts.value = {}
+  helpResults.value = {}
 }
 
 function openLesson(selected, number = 0) {
-  return run(async () => {
-    const slug = encodeURIComponent(course.value.slug)
-    const source = encodeURIComponent(selected.source_id)
-    lesson.value = await api(`courses/${slug}/lessons/${source}/?variant=${number}`)
-    variant.value = number
-    activeProblem.value = lesson.value.progress.next_problem_id
-    browseProblems.value = false
-    drafts.value = {}
-    results.value = {}
-    help.value = {}
-    helpDrafts.value = {}
-    helpResults.value = {}
-  })
+  return run(() => loadLesson(selected, number))
 }
 
 function submitAnswer(problem, step) {

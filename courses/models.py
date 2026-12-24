@@ -1,11 +1,18 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
 from django.db import models
+from django.db.models import Q
 
 
 class Course(models.Model):
     slug = models.SlugField(unique=True)
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "دوره"
+        verbose_name_plural = "دوره‌ها"
 
     def __str__(self):
         return self.title
@@ -16,6 +23,8 @@ class Enrollment(models.Model):
     course = models.ForeignKey(Course, related_name="enrollments", on_delete=models.CASCADE)
 
     class Meta:
+        verbose_name = "ثبت‌نام"
+        verbose_name_plural = "ثبت‌نام‌ها"
         constraints = [
             models.UniqueConstraint(fields=["student", "course"], name="unique_course_enrollment"),
         ]
@@ -32,6 +41,8 @@ class Lesson(models.Model):
     problems = models.JSONField(default=list)
 
     class Meta:
+        verbose_name = "درس"
+        verbose_name_plural = "درس‌ها"
         ordering = ["position", "source_id"]
         constraints = [
             models.UniqueConstraint(fields=["course", "source_id"], name="unique_course_lesson"),
@@ -74,5 +85,78 @@ class StepHelp(models.Model):
             models.UniqueConstraint(
                 fields=["enrollment", "lesson", "problem_id", "step_id", "variant", "version"],
                 name="unique_step_help_variant",
+            ),
+        ]
+
+
+class LessonExperiment(models.Model):
+    name = models.CharField("نام آزمایش", max_length=160)
+    control = models.ForeignKey(Lesson, verbose_name="درس گروه A", on_delete=models.PROTECT, related_name="+")
+    treatment = models.ForeignKey(Lesson, verbose_name="درس گروه B", on_delete=models.PROTECT, related_name="+")
+    treatment_percent = models.PositiveSmallIntegerField("درصد تخصیص B", default=50, validators=[MaxValueValidator(100)])
+    enabled = models.BooleanField("فعال", default=False)
+
+    class Meta:
+        verbose_name = "آزمایش A/B"
+        verbose_name_plural = "آزمایش‌های A/B"
+        constraints = [
+            models.CheckConstraint(condition=~Q(control=models.F("treatment")), name="experiment_distinct_lessons"),
+            models.CheckConstraint(condition=Q(treatment_percent__lte=100), name="experiment_max_percentage"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        super().clean()
+        if not self.control_id or not self.treatment_id:
+            return
+        if self.control.course_id != self.treatment.course_id:
+            raise ValidationError("هر دو نسخه باید در یک دوره باشند.")
+        if self.enabled and LessonExperiment.objects.filter(enabled=True).exclude(pk=self.pk).filter(
+            Q(control_id__in=[self.control_id, self.treatment_id])
+            | Q(treatment_id__in=[self.control_id, self.treatment_id])
+        ).exists():
+            raise ValidationError("یکی از درس‌ها در آزمایش فعال دیگری استفاده شده است.")
+        if self.pk and self.assignments.exists() and LessonExperiment.objects.filter(pk=self.pk).exclude(
+            control_id=self.control_id, treatment_id=self.treatment_id,
+        ).exists():
+            raise ValidationError("پس از تخصیص دانش‌آموز، درس‌های آزمایش قابل تغییر نیستند.")
+
+
+class ExperimentAssignment(models.Model):
+    experiment = models.ForeignKey(LessonExperiment, on_delete=models.CASCADE, related_name="assignments")
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    treatment = models.BooleanField()
+    assigned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = "تخصیص‌های آزمایش"
+        constraints = [
+            models.UniqueConstraint(fields=["experiment", "student"], name="unique_student_experiment"),
+        ]
+
+
+class TutorEvent(models.Model):
+    class Kind(models.TextChoices):
+        LESSON_OPEN = "lesson_open", "باز کردن درس"
+        ANSWER = "answer", "ثبت پاسخ"
+        HINT = "hint", "باز کردن راهنما"
+        SCAFFOLD = "scaffold", "تکمیل گام راهنما"
+        MASTERY = "mastery", "تسلط بر درس"
+        ASSIGNMENT = "assignment", "تخصیص آزمایش"
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE)
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    payload = models.JSONField(default=dict, blank=True)
+    recorded_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name_plural = "رویدادهای آموزشی"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "lesson", "kind"], condition=Q(kind="mastery"),
+                name="unique_lesson_mastery_event",
             ),
         ]
