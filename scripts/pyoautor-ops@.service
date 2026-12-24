@@ -1,0 +1,8 @@
+[Unit]
+Description=PyOAutor %i
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/bin/sh /opt/pyoautor/scripts/operate-balochat.sh %i

@@ -97,3 +97,22 @@ issuer, authorization URL, and platform JWKS URL from the chosen Canvas environm
 A valid learner launch creates a separate passwordless PyOAutor account and enrolls it in the configured
 course. Launches stay disabled until these settings are present. Assignment linking, launch in an iframe,
 Deep Linking, and grade passback are outside this pilot. See the [Canvas LTI launch documentation](https://www.oauth.instructure.com/doc/api/file.lti_launch_overview.html).
+
+## Production backups and monitoring
+
+On balochat.ir, install the units from the deployed checkout as root:
+
+```sh
+cd /opt/pyoautor
+install -m 644 scripts/pyoautor-ops@.service scripts/pyoautor-backup.timer scripts/pyoautor-monitor.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl start pyoautor-ops@backup.service
+systemctl enable --now pyoautor-backup.timer pyoautor-monitor.timer
+systemctl start pyoautor-ops@monitor.service
+```
+
+Daily backups at 00:30 UTC include a PostgreSQL custom dump, Django environment, Git revision and SHA-256 manifest. The backup directory under /var/backups/pyoautor is root-only. Completed backups expire after seven days. These copies share the production disk. Host-loss recovery requires a separate private backup destination.
+
+Run `sh scripts/operate-balochat.sh restore-test /var/backups/pyoautor/backup-TIMESTAMP` to validate the manifest, restore into a temporary local database, and check the demo lesson and enrollment. The drill drops its temporary database on exit.
+
+The five-minute monitor checks Gunicorn, a PostgreSQL lesson query, backup freshness, both public hostnames and Copylover. Inspect results with `journalctl -u pyoautor-ops@monitor.service` and `systemctl list-timers 'pyoautor-*'`. Alerts are recorded on the server. An external notification channel needs a recipient.

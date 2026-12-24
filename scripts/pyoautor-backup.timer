@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily PyOAutor backup
+
+[Timer]
+OnCalendar=*-*-* 00:30:00 UTC
+Persistent=true
+Unit=pyoautor-ops@backup.service
+
+[Install]
+WantedBy=timers.target
