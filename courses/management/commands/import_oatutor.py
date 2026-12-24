@@ -5,6 +5,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from courses.models import Course, Lesson
+from courses.place_value_erratum import LESSON_ID, correct_place_value
 
 
 def read_json(path):
@@ -48,6 +49,8 @@ class Command(BaseCommand):
             source_id = problem.get("lessonId")
             if source_id not in by_lesson or problem.get("courseName") != options["course"]:
                 continue
+            if source_id == LESSON_ID:
+                correct_place_value(problem)
             for step in problem.get("steps", []):
                 step["knowledgeComponents"] = skills.get(step["id"], [])
             by_lesson[source_id].append(problem)
