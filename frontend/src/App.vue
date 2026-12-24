@@ -1,10 +1,16 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { defineAsyncComponent, onMounted, ref } from 'vue'
+
+const LessonText = defineAsyncComponent(() => import('./LessonText.vue'))
 
 const session = ref(null)
 const username = ref('')
 const password = ref('')
 const courses = ref([])
+const course = ref(null)
+const lessons = ref([])
+const lesson = ref(null)
+const drafts = ref({})
 const busy = ref(false)
 const error = ref('')
 
@@ -63,6 +69,24 @@ function signOut() {
   return run(async () => {
     await updateSession('logout', {})
     courses.value = []
+    course.value = null
+    lesson.value = null
+    drafts.value = {}
+  })
+}
+
+function openCourse(selected) {
+  return run(async () => {
+    lessons.value = await api(`courses/${encodeURIComponent(selected.slug)}/lessons/`)
+    course.value = selected
+  })
+}
+
+function openLesson(selected) {
+  return run(async () => {
+    const slug = encodeURIComponent(course.value.slug)
+    lesson.value = await api(`courses/${slug}/lessons/${encodeURIComponent(selected.source_id)}/`)
+    drafts.value = {}
   })
 }
 
@@ -84,17 +108,57 @@ onMounted(initialize)
       <label>Password <input v-model="password" type="password" autocomplete="current-password" required></label>
       <button :disabled="busy" type="submit">Sign in</button>
     </form>
-    <section v-if="session?.username">
+    <section v-if="session?.username && !course">
       <h1>Your courses</h1>
       <p v-if="busy" role="status">Loading…</p>
-      <button v-else-if="error" @click="run(loadCourses)">Reload courses</button>
       <ul v-else-if="courses.length">
         <li v-for="course in courses" :key="course.slug">
-          <h2>{{ course.title }}</h2>
+          <h2><button :disabled="busy" @click="openCourse(course)">{{ course.title }}</button></h2>
           <p v-if="course.description">{{ course.description }}</p>
         </li>
       </ul>
+      <button v-else-if="error" @click="run(loadCourses)">Reload courses</button>
       <p v-else>You’re not enrolled in any courses yet.</p>
+    </section>
+    <section v-else-if="session?.username && !lesson">
+      <button :disabled="busy" @click="course = null">All courses</button>
+      <h1>{{ course.title }}</h1>
+      <p v-if="busy" role="status">Loading…</p>
+      <p v-if="!lessons.length && !busy">No lessons are available yet.</p>
+      <ul>
+        <li v-for="item in lessons" :key="item.source_id">
+          <button :disabled="busy" @click="openLesson(item)">{{ item.title }}</button>
+          <span v-if="item.topics"> {{ item.topics }}</span>
+        </li>
+      </ul>
+    </section>
+    <section v-else-if="session?.username">
+      <button :disabled="busy" @click="lesson = null">All lessons</button>
+      <h1>{{ lesson.title }}</h1>
+      <p v-if="lesson.topics">{{ lesson.topics }}</p>
+      <p v-if="!lesson.problems.length">No problems are available in this lesson yet.</p>
+      <p v-if="lesson.problems.length">Practice preview. Answers are not submitted.</p>
+      <details v-for="problem in lesson.problems" :id="'problem-' + problem.id" :key="problem.id">
+        <summary>{{ problem.title }}</summary>
+        <LessonText v-if="problem.body" :text="problem.body" :problem-id="problem.id" />
+        <div v-for="step in problem.steps" :key="step.id">
+          <LessonText :text="step.title" :problem-id="problem.id" />
+          <LessonText v-if="step.body" :text="step.body" :problem-id="problem.id" />
+          <fieldset v-if="step.choices.length">
+            <legend>Choose an answer</legend>
+            <label v-for="(choice, index) in step.choices" :key="index" class="choice">
+              <input v-model="drafts[step.id]" type="radio" :name="step.id" :value="index">
+              <LessonText :text="choice" :problem-id="problem.id" />
+            </label>
+          </fieldset>
+          <template v-else-if="step.type === 'TextBox'">
+            <label>Answer <input v-model="drafts[step.id]" autocomplete="off"></label>
+          </template>
+        </div>
+        <p v-if="problem.source || problem.license" class="attribution">
+          {{ problem.source }} {{ problem.license }}
+        </p>
+      </details>
     </section>
   </main>
 </template>
@@ -114,4 +178,10 @@ input { border: 1px solid #6c837b; }
 button { justify-self: start; color: white; background: #15574b; border: 1px solid #15574b; cursor: pointer; }
 button:disabled { opacity: .6; cursor: default; }
 [role="alert"] { color: #922b24; }
+details { border-top: 1px solid #d5e0dc; padding: .8rem 0; }
+summary { cursor: pointer; font-weight: 600; }
+.lesson-text img { max-width: 100%; }
+.attribution { font-size: .85rem; overflow-wrap: anywhere; }
+.choice { display: flex; align-items: baseline; gap: .5rem; }
+.choice p { margin: .25rem 0; }
 </style>

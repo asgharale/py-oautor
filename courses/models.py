@@ -19,3 +19,22 @@ class Enrollment(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["student", "course"], name="unique_course_enrollment"),
         ]
+
+
+class Lesson(models.Model):
+    course = models.ForeignKey(Course, related_name="lessons", on_delete=models.CASCADE)
+    source_id = models.CharField(max_length=100)
+    title = models.CharField(max_length=200)
+    topics = models.TextField(blank=True)
+    position = models.PositiveIntegerField()
+    learning_objectives = models.JSONField(default=dict)
+    problems = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ["position", "source_id"]
+        constraints = [
+            models.UniqueConstraint(fields=["course", "source_id"], name="unique_course_lesson"),
+        ]
+
+    def __str__(self):
+        return self.title

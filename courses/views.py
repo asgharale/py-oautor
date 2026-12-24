@@ -8,7 +8,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
 from rest_framework import generics, serializers
 
-from .models import Course
+from .models import Course, Lesson
 
 
 def session_response(request):
@@ -61,3 +61,55 @@ class CourseList(generics.ListAPIView):
 
     def get_queryset(self):
         return Course.objects.filter(enrollments__student=self.request.user).order_by("title", "slug")
+
+
+class LessonSummarySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Lesson
+        fields = ["source_id", "title", "topics"]
+
+
+class LessonSerializer(LessonSummarySerializer):
+    problems = serializers.SerializerMethodField()
+
+    class Meta(LessonSummarySerializer.Meta):
+        fields = LessonSummarySerializer.Meta.fields + ["problems"]
+
+    def get_problems(self, lesson):
+        return [
+            {
+                "id": problem["id"],
+                "title": problem.get("title", ""),
+                "body": problem.get("body", ""),
+                "source": problem.get("oer", ""),
+                "license": problem.get("license", ""),
+                "steps": [
+                    {
+                        "id": step["id"],
+                        "title": step.get("stepTitle", ""),
+                        "body": step.get("stepBody", ""),
+                        "type": step.get("problemType", ""),
+                        "choices": step.get("choices") or [],
+                    }
+                    for step in problem.get("steps", [])
+                ],
+            }
+            for problem in lesson.problems
+        ]
+
+
+class EnrolledLessons:
+    def get_queryset(self):
+        return Lesson.objects.filter(
+            course__slug=self.kwargs["course_slug"],
+            course__enrollments__student=self.request.user,
+        )
+
+
+class LessonList(EnrolledLessons, generics.ListAPIView):
+    serializer_class = LessonSummarySerializer
+
+
+class LessonDetail(EnrolledLessons, generics.RetrieveAPIView):
+    serializer_class = LessonSerializer
+    lookup_field = "source_id"

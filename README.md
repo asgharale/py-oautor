@@ -35,3 +35,14 @@ npm --prefix frontend run build
 ```
 
 The test settings use in-memory SQLite so the API session and enrollment checks can run independently of the local PostgreSQL service. Run `manage.py test` with the default settings to exercise PostgreSQL.
+
+## Import the reference lesson
+
+Use an OATutor checkout with its content sources and the generated problem pool. Run `node src/tools/preprocessProblemPool.js` from the OATutor checkout if the pool has not been generated. From PyOAutor, apply migrations and import the lesson.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py import_oatutor D:\PROJ\OATutor\OATutor --course "OpenStax: Elementary Algebra" --slug elementary-algebra --lesson 2WuEiR1X-8H3f-DqjgOgrf33
+```
+
+In Django Admin, enroll a student in the imported course. From Vue, open **Elementary Algebra**, select **Lesson 1.1**, and expand a problem. The importer keeps authored answers, scaffolds, and skill mappings for later phases. The lesson API currently sends prompts and choices to enrolled students.

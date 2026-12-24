@@ -9,4 +9,6 @@ urlpatterns = [
     path("api/session/login/", views.sign_in),
     path("api/session/logout/", views.sign_out),
     path("api/courses/", views.CourseList.as_view()),
+    path("api/courses/<slug:course_slug>/lessons/", views.LessonList.as_view()),
+    path("api/courses/<slug:course_slug>/lessons/<str:source_id>/", views.LessonDetail.as_view()),
 ]
