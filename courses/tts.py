@@ -9,6 +9,18 @@ from django.conf import settings
 from .assessment import LOCALIZED_DIGITS
 
 
+# Ganji uses eSpeak's Persian phonemizer. Clarify vowels only in math contexts.
+MATH_READINGS = {
+    "ارزش مکانی": "ارزشِ مکانی",
+    "اعداد طبیعی": "اعدادِ طبیعی",
+    "مضرب مشترک": "مضربِ مشترک",
+    "عدد مرکب": "عددِ مرکب",
+    "عامل اول": "عاملِ اول",
+    "دهگان": "دَهگان",
+    "صدگان": "صَدگان",
+}
+
+
 class SpeechUnavailable(Exception):
     pass
 
@@ -27,11 +39,16 @@ def spoken_text(text):
 
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)|##[^#]+##", "", text)
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
-    text = text.translate(LOCALIZED_DIGITS).replace(r"{,}", ",").replace("$", "")
+    text = text.translate(LOCALIZED_DIGITS).translate(str.maketrans("يك", "یک", "ـ"))
+    text = text.replace(r"{,}", ",").replace("$", "")
+    text = re.sub(r"\bگرد(?=\s+(?:کن|کرد|شد))", "گِرد", text)
+    text = re.sub(r"\b(عدد|رقم|جایگاه)\s+(?=\d)", r"\1ِ ", text)
+    for written, spoken in MATH_READINGS.items():
+        text = re.sub(rf"\b{written}\b", spoken, text)
     text = re.sub(r"\\(?:left|right)\b", "", text)
     text = re.sub(r"\\(?:d?frac)\{([^{}]+)\}\{([^{}]+)\}", r"\1 تقسیم بر \2", text)
     text = re.sub(r"\\sqrt\{([^{}]+)\}", r"جذر \1", text)
-    text = re.sub(r"\^\{?2\}?(?!\d)", " به توان دو ", text)
+    text = re.sub(r"\^(?:\{(\d+)\}|(\d+))", r" به توان \1\2 ", text)
     for symbol, spoken in {
         r"\times": " ضرب در ", r"\cdot": " ضرب در ", "×": " ضرب در ",
         r"\div": " تقسیم بر ", "÷": " تقسیم بر ", "/": " تقسیم بر ",
@@ -42,9 +59,10 @@ def spoken_text(text):
 
     def say_number(match):
         whole, dot, decimal = match[0].replace(",", "").partition(".")
-        if len(whole) > 18 or len(decimal) > 12:
-            return " ".join(num2words(int(digit), lang="fa") for digit in whole + decimal)
-        name = num2words(int(whole), lang="fa")
+        if len(whole) > 18 or (len(whole) > 1 and whole.startswith("0")):
+            name = " ".join(num2words(int(digit), lang="fa") for digit in whole)
+        else:
+            name = num2words(int(whole), lang="fa")
         if dot:
             name += " ممیز " + " ".join(num2words(int(digit), lang="fa") for digit in decimal)
         return name

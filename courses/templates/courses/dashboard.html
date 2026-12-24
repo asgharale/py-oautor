@@ -1,0 +1,87 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}
+{{ block.super }}
+<style>
+#content { max-width: 1160px; margin: auto; width: auto; }
+.report { font: 15px/1.9 Tahoma, sans-serif; color: var(--body-fg); }
+.report form, .report nav, .legend { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.report select { max-width: 100%; height: auto; padding: 8px; }
+.report button { background: #18574f; border-radius: 7px; color: white; padding: 9px 22px; border: 0; cursor: pointer; }
+.report select, .report button { font: inherit; }
+.metrics, .plots { display: grid; gap: 14px; margin-block: 20px; }
+.metrics { grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); }
+.plots { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.report section, .metrics div { border: 1px solid var(--hairline-color); padding: 18px; border-radius: 14px; background: var(--darkened-bg); }
+.metrics strong { display: block; font-size: 1.8rem; }
+.report h2 { font: bold 1.1rem Tahoma,sans-serif; margin: 0 0 14px; color: inherit; }
+.report p { line-height: 1.9; }
+.timeline { display: flex; overflow-x: auto; gap: 8px; padding-block: 12px; }
+.day { text-align: center; flex: 1 0 48px; font-size: .82rem; }
+.bar { height: 165px; display: flex; flex-direction: column-reverse; background: var(--hairline-color); margin: 6px auto; max-width: 32px; border-radius: 6px; overflow: hidden; }
+.good { background: #238877; }
+.bad { background: #d67539; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.issue { margin-block: 14px; overflow-wrap: anywhere; }
+.issue small { display: block; }
+.track { background: var(--hairline-color); border-radius: 5px; overflow: hidden; }
+.track i { display: block; height: 8px; }
+@media (max-width: 900px) { .plots { grid-template-columns: minmax(0,1fr); } }
+</style>
+{% endblock %}
+{% block breadcrumbs %}
+<nav class="breadcrumbs"><a href="{% url 'admin:index' %}">مدیریت</a> / گزارش یادگیری</nav>
+{% endblock %}
+{% block content %}
+<div class="report" lang="fa" dir="rtl">
+  <form method="get">
+    <label for="course">دوره</label>
+    <select name="course" id="course">
+      <option value="">همهٔ دوره‌ها</option>
+      {% for c in courses %}<option value="{{ c.slug }}" {% if c == selected %}selected{% endif %}>{{ c.title }}</option>{% endfor %}
+    </select>
+    <label for="days">بازه</label>
+    <select name="days" id="days">
+      <option value="7" {% if days == 7 %}selected{% endif %}>۷ روز اخیر</option>
+      <option value="30" {% if days == 30 %}selected{% endif %}>۳۰ روز اخیر</option>
+    </select>
+    <button>نمایش گزارش</button>
+  </form>
+  <div class="metrics">
+    {% for label,value in metrics %}<div>{{ label }}<strong>{{ value }}</strong></div>{% endfor %}
+  </div>
+  <div class="plots">
+    <section>
+      <h2>پاسخ‌های روزانه</h2>
+      {% if total %}
+      <div class="legend"><span><i class="good"></i> درست {{ right }}</span><span><i class="bad"></i> نادرست {{ wrong }}</span></div>
+      <div class="timeline" tabindex="0" aria-label="پاسخ‌ها به تفکیک روز">
+        {% for day in chart reversed %}
+        <div class="day" role="img" aria-label="{{ day.date }}، درست {{ day.right }}، نادرست {{ day.wrong }}" title="درست {{ day.right }}، نادرست {{ day.wrong }}">
+          {{ day.total }}
+          <div class="bar"><i class="good" style="height:{{ day.good_height }}%"></i><i class="bad" style="height:{{ day.bad_height }}%"></i></div>
+          <bdi dir="ltr">{{ day.date }}</bdi>
+        </div>
+        {% endfor %}
+      </div>
+      <p>ماه و روز میلادی به وقت تهران، از امروز به گذشته</p>
+      {% else %}<p>در این بازه پاسخی ثبت نشده است.</p>{% endif %}
+    </section>
+    <section>
+      <h2>تمرین‌ها با بیشترین تعداد خطا</h2>
+      {% for item in issues %}
+      <div class="issue">
+        <b>تمرین {{ item.label }}</b> · {{ item.summary }}
+        <small><bdi>{{ item.lesson__course__title }}</bdi> · <bdi>{{ item.lesson__title }}</bdi></small>
+        <div class="track"><i class="bad" style="width:{{ item.ratio }}%"></i></div>
+      </div>
+      {% empty %}<p>خطایی در این بازه ثبت نشده است.</p>{% endfor %}
+    </section>
+  </div>
+  <p>تعداد ثبت‌نام‌ها مربوط به وضعیت فعلی است. سایر آمار برای بازهٔ انتخابی است و پاسخ‌های تکراری را هم شامل می‌شود. حساب‌های غیرفعال و کارکنان در گزارش لحاظ نمی‌شوند.</p>
+  <nav>
+    <a href="{% url 'admin:courses_enrollment_changelist' %}">ثبت‌نام و خروجی پیشرفت</a>
+    <a href="{% url 'admin:courses_tutorevent_changelist' %}">رویدادها و خروجی CSV</a>
+    {% if perms.courses.view_lessonexperiment %}<a href="{% url 'admin:courses_lessonexperiment_changelist' %}">آزمایش‌های A/B</a>{% endif %}
+  </nav>
+</div>
+{% endblock %}

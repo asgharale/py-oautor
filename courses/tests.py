@@ -289,3 +289,28 @@ class StudentSessionTests(TestCase):
         self.assertTrue(grade_answer("2*2*3", [r"$$2\times2\times3$$"], "string"))
         self.assertFalse(grade_answer("12", [r"$$2\times2\times3$$"], "string"))
         self.assertEqual([original_choice(seed, 12) for seed in ("phase4", "42", "abc", "")], [7, 3, 6, 7])
+
+
+class DashboardTests(TestCase):
+    def test_staff_permissions_filters_and_corrected_grades(self):
+        staff = get_user_model().objects.create_user("teacher", is_staff=True)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get("/admin/dashboard/").status_code, 403)
+        staff.is_superuser = True
+        staff.save()
+        self.assertContains(self.client.get("/admin/"), "/admin/dashboard/")
+        student = get_user_model().objects.create_user("learner")
+        course = Course.objects.create(slug="math", title="جبر")
+        Course.objects.create(slug="empty", title="هندسه")
+        lesson = Lesson.objects.create(course=course, title="درس", position=1, source_id="example")
+        Enrollment.objects.create(student=student, course=course)
+        for user, correct in [(student, False), (student, True), (staff, True)]:
+            Attempt.objects.create(
+                lesson=lesson, student=user, request_id=uuid4(), problem_id="a53b893whole26",
+                step_id="a53b893whole26a", variant=0, answer="billions", correct=correct,
+            )
+        page = self.client.get("/admin/dashboard/?course=math&days=30")
+        self.assertContains(page, "۵۰٪")
+        self.assertContains(page, "۱ خطا از ۲ پاسخ")
+        self.assertEqual(len(page.context["chart"]), 30)
+        self.assertContains(self.client.get("/admin/dashboard/?course=empty"), "پاسخی ثبت نشده")

@@ -1,0 +1,7 @@
+{% extends "admin/index.html" %}
+{% block content %}
+{% if perms.courses.view_attempt and perms.courses.view_tutorevent and perms.courses.view_enrollment and perms.courses.view_course %}
+<p style="margin:0 0 24px"><a class="button" href="{% url 'dashboard' %}">گزارش یادگیری و نمودارها</a></p>
+{% endif %}
+{{ block.super }}
+{% endblock %}

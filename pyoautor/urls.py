@@ -3,10 +3,12 @@ from django.urls import path
 
 from courses import views
 from courses import canvas
+from courses.dashboard import dashboard
 
 urlpatterns = [
     path("api/canvas/login/", canvas.initiate),
     path("api/canvas/launch/", canvas.launch),
+    path("admin/dashboard/", admin.site.admin_view(dashboard), name="dashboard"),
     path("admin/", admin.site.urls),
     path("api/session/", views.session),
     path("api/session/login/", views.sign_in),
