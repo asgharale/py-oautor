@@ -7,6 +7,7 @@ from django.test import Client, TestCase
 from .adaptive import DEFAULT_PARAMETERS, update_mastery
 from .assessment import grade_answer, original_choice
 from .models import Attempt, Course, Enrollment, Lesson
+from .persian import display_help
 
 
 class StudentSessionTests(TestCase):
@@ -95,6 +96,23 @@ class StudentSessionTests(TestCase):
         wrong = update_mastery(0.1, False, DEFAULT_PARAMETERS)
         self.assertAlmostEqual(wrong, 0.11097560975609756)
         self.assertAlmostEqual(update_mastery(wrong, True, DEFAULT_PARAMETERS), 0.5761627906976745)
+
+    def test_persian_help_preserves_math_and_figure_references(self):
+        _, text = display_help({
+            "id": "test", "title": "Rewriting the Number",
+            "text": "7,218 can be rewritten as 7,000+200+10+8.",
+        })
+        self.assertIn(r"$$7{,}000+200+10+8$$", text)
+        _, text = display_help({
+            "id": "test", "title": "Writing Each Number as a Product of Primes",
+            "text": "Refer to the image for the first step.\\n##figure1.gif##",
+        })
+        self.assertIn("##figure1.gif##", text)
+        _, text = display_help({
+            "id": "test", "title": "Divisibility",
+            "text": "Is 5,625 divisible by $$2$$ based on the information above?",
+        })
+        self.assertIn("۵٬۶۲۵ بر ۲", text)
 
     def test_authored_help_unlocks_in_order_and_marks_the_first_attempt_as_assisted(self):
         student = get_user_model().objects.create_user("help-student")

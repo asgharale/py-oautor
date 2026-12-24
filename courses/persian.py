@@ -54,6 +54,121 @@ HELP = {
 }
 
 
+DIVISIBILITY_RULES = {
+    "2": "اگر رقم یکان ۰، ۲، ۴، ۶ یا ۸ باشد، عدد بر ۲ بخش‌پذیر است.",
+    "3": "اگر مجموع رقم‌ها بر ۳ بخش‌پذیر باشد، خود عدد هم بر ۳ بخش‌پذیر است.",
+    "5": "اگر رقم یکان ۰ یا ۵ باشد، عدد بر ۵ بخش‌پذیر است.",
+    "6": "عدد زمانی بر ۶ بخش‌پذیر است که هم بر ۲ و هم بر ۳ بخش‌پذیر باشد.",
+    "10": "اگر رقم یکان ۰ باشد، عدد بر ۱۰ بخش‌پذیر است.",
+}
+STATIC_HELP = {
+    "Prime Number Factors": ("عامل اول", "اگر یک عامل عدد اول باشد، دیگر به عامل‌های بزرگ‌تر از یک تجزیه نمی‌شود و عامل اول عدد به شمار می‌آید."),
+    "Proceeding With a Factor that is Not Prime": ("ادامهٔ تجزیه", "هر عاملی را که اول نیست به دو عامل دیگر تجزیه کنید."),
+    "Final Step": ("گام پایانی", "عدد مرکب را به صورت حاصل‌ضرب همهٔ عامل‌های اول بنویسید."),
+    "Finding the Least Common Multiple By Comparing the Lists": (
+        "مقایسهٔ فهرست مضرب‌ها", "کوچک‌ترین عددی که در هر دو فهرست دیده می‌شود، کوچک‌ترین مضرب مشترک است.",
+    ),
+    "Commas": ("جداکننده‌های عدد", "هر ویرگول در صورت نوشتاری مرز یک گروه از رقم‌ها را نشان می‌دهد. رقم‌های هر گروه را جداگانه بنویسید."),
+    "Sum": ("مجموع رقم‌ها", "مجموع رقم‌های عدد چقدر است؟"),
+    "Question": ("بخش‌پذیری هم‌زمان", "آیا عدد هم بر ۲ و هم بر ۳ بخش‌پذیر است؟"),
+}
+FIGURE_HELP = {
+    "Writing Each Number as a Product of Primes": ("تجزیهٔ هر عدد به عامل‌های اول", "اول"),
+    "Listing the Primes of Each Number": ("فهرست عامل‌های اول هر عدد", "دوم"),
+    "Bringing Down the Number From Each Column": ("برداشتن عدد از هر ستون", "سوم"),
+    "Multiplying the Factors": ("ضرب عامل‌ها", "چهارم"),
+}
+
+
+def display_help(hint):
+    hint_id, title, source = hint["id"], hint.get("title", ""), hint.get("text", "")
+    if hint_id in HELP:
+        return HELP[hint_id]
+    if title in STATIC_HELP:
+        return STATIC_HELP[title]
+    plain = source.replace("$$", "")
+    numbers = re.findall(r"\d+(?:,\d{3})*", plain)
+    localized = [number.translate(DIGITS) for number in numbers]
+    place_match = re.search(r"\b(ten thousands?|thousands|hundreds)\b", plain)
+    if title in ("Locate", "Value", "Next Value", "Rule") and place_match:
+        place = {
+            "hundreds": "صدگان", "thousands": "هزارگان",
+            "ten thousand": "ده‌هزارگان", "ten thousands": "ده‌هزارگان",
+        }[place_match[1]]
+        if title == "Locate":
+            return "ارزش مکانی", f"رقم {place} را در عدد پیدا کنید."
+        if title == "Value":
+            return "رقم مورد نظر", f"در جایگاه {place} چه رقمی قرار دارد؟"
+        if title == "Next Value":
+            return "رقم بعدی", f"به رقم سمت راست {place} نگاه کنید."
+        return "قاعدهٔ گرد کردن", (
+            f"اگر رقم سمت راست {place}، ۵ یا بیشتر باشد، یک واحد به رقم {place} اضافه کنید. "
+            f"اگر کمتر از ۵ باشد، رقم {place} را همان‌طور نگه دارید. "
+            f"در هر دو حالت، رقم‌های سمت راست {place} را صفر کنید."
+        )
+    if title == "Rule":
+        divisor = re.search(r"divisible by (\d+)", plain)
+        if divisor and divisor[1] in DIVISIBILITY_RULES:
+            return "قاعدهٔ بخش‌پذیری", DIVISIBILITY_RULES[divisor[1]]
+    if title == "Divisibility" and len(localized) == 2:
+        return "بررسی بخش‌پذیری", f"با توجه به راهنمایی بالا، آیا {localized[0]} بر {localized[1]} بخش‌پذیر است؟"
+    if title in ("Verifying if a Factor is Prime", "Finding Two Factors Whose Product is the Given Number"):
+        if re.match(r"Is \d+ prime", plain) and localized:
+            return "بررسی اول بودن عامل", f"آیا {localized[0]} عدد اول است؟"
+        if plain.startswith("Are both ") and len(localized) == 2:
+            return "بررسی اول بودن عامل‌ها", f"آیا هر دو عدد {localized[0]} و {localized[1]} اول هستند؟"
+        if len(localized) >= 3 and plain.startswith("Are "):
+            return "یافتن دو عامل", f"آیا {localized[0]} و {localized[1]} عامل‌های {localized[2]} هستند؟"
+        if plain.startswith("The first step"):
+            return "یافتن دو عامل", "در گام اول، دو عامل پیدا کنید که حاصل‌ضربشان برابر عدد داده‌شده باشد."
+    if title.startswith("Listing Multiples of ") and len(localized) >= 2:
+        return "فهرست کردن مضرب‌ها", f"ابتدا مضرب‌های {localized[0]} و {localized[1]} را بنویسید."
+    if title.startswith("Multiples of ") and len(localized) >= 2:
+        values = "، ".join(localized[1:])
+        return "مضرب‌ها", f"مضرب‌های {localized[0]} عبارت‌اند از {values} و به همین ترتیب."
+    if title == "Smallest Number on Both Lists" and localized:
+        return "کوچک‌ترین عدد مشترک", f"{localized[0]} کوچک‌ترین عددی است که در هر دو فهرست دیده می‌شود."
+    if title in FIGURE_HELP:
+        figure = re.search(r"##figure[1-4]\.gif##", source)
+        if figure:
+            label, ordinal = FIGURE_HELP[title]
+            note = " مثال شکل عددهای متفاوتی دارد. در تمرین از عددهای خود سؤال استفاده کنید." if "different numbers" in source else ""
+            return label, f"برای گام {ordinal} به شکل نگاه کنید.{note}\n\n{figure[0]}"
+    if title == "Carrying" and len(localized) > 1:
+        result = f" عدد حاصل {localized[-1]} است." if "," in numbers[-1] else ""
+        return "انتقال رقم", f"با افزودن ۱ به ۹، عدد ۱۰ به‌دست می‌آید. ۹ را با صفر جایگزین کنید و ۱ را به جایگاه سمت چپ منتقل کنید.{result}"
+    if title == "Answer":
+        equations = re.findall(r"\$\$([^$]*\\times[^$]*)\$\$", source)
+        if equations:
+            return "پاسخ", "تجزیه به عامل‌های اول به صورت زیر است.\n\n$$" + equations[0] + "$$"
+    if title == "Focusing on the Digits" and localized:
+        detail = f" برای بررسی رقم {localized[0]}، جایگاه‌های بزرگ‌تر را کنار بگذارید." if len(localized) > 1 else ""
+        return "تمرکز بر رقم‌ها", f"بخش {localized[-1]} را در نظر بگیرید.{detail}"
+    if title == "Thinking" and localized:
+        place = re.search(r"in the ([a-z ]+) place", plain)
+        if place and place[1] in CHOICES:
+            return "ارزش مکانی", f"رقم {localized[0]} در جایگاه {CHOICES[place[1]]} قرار دارد."
+    if title == "Rewriting the Number" and localized:
+        if "can be rewritten as" in plain:
+            expression = "".join(plain.split("can be rewritten as", 1)[1].strip().rstrip(".").split())
+            if re.fullmatch(r"[\d,+]+", expression):
+                return "صورت گستردهٔ عدد", (
+                    f"عدد {localized[0]} را به این صورت می‌نویسیم.\n\n"
+                    + "$$" + expression.replace(",", r"{,}") + "$$"
+                )
+        units = CHOICES | {
+            "trillion": "تریلیون", "billion": "میلیارد", "million": "میلیون", "thousand": "هزار",
+            "hundred": "صدگان", "ten": "دهگان",
+        }
+        parts = re.findall(r"(\d+)\s*([a-z ]*)", plain.split("becomes", 1)[-1])
+        if plain.startswith(("This is the same thing as", "There needs to be three digits")) and all(
+            not unit.strip() or unit.strip() in units for _, unit in parts
+        ):
+            terms = [f"{number.translate(DIGITS)} {units.get(unit.strip(), '')}".strip() for number, unit in parts]
+            return "بازنویسی عدد", "عدد از این بخش‌ها تشکیل می‌شود: " + "، ".join(terms) + "."
+    return None
+
+
 def display_problem(problem):
     match = re.fullmatch(PREFIX + r"(\d+)", problem["id"])
     if not match:

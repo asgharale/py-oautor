@@ -270,7 +270,7 @@ onMounted(initialize)
                     <legend>{{ t.choose }}</legend>
                     <label v-for="(choice, choiceIndex) in item.choices" :key="choiceIndex" class="choice">
                       <input v-model="helpDrafts[item.id]" type="radio" :name="item.id" :value="choice">
-                      <LessonText :text="choice" :problem-id="problem.id" />
+                      <LessonText :text="languageText(item, 'choices')?.[choiceIndex] ?? choice" :problem-id="problem.id" />
                     </label>
                   </fieldset>
                   <label v-else>{{ t.answer }} <input v-model="helpDrafts[item.id]" :aria-describedby="'hint-prompt-' + item.id" dir="auto" maxlength="200"></label>

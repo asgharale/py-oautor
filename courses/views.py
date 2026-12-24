@@ -304,8 +304,12 @@ def step_help(request, course_slug, source_id):
                 text=substitute(hint.get("text"), selected),
                 choices=[substitute(choice, selected) for choice in hint.get("choices") or []],
             )
-            if help_key["lesson"].source_id == persian.LESSON and hint_id in persian.HELP:
-                title, body = persian.HELP[hint_id]
-                item["translation_fa"] = {"title": title, "text": body}
+            if help_key["lesson"].source_id == persian.LESSON:
+                translated = persian.display_help(hint)
+                item["translation_fa"] = {
+                    "choices": [persian.display_choice(choice) for choice in item["choices"]],
+                }
+                if translated is not None:
+                    item["translation_fa"].update(title=translated[0], text=translated[1])
         hints.append(item)
     return Response({"hints": hints, "correct": correct})
