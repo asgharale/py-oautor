@@ -35,10 +35,16 @@ function toggle() {
 
 <template>
   <div class="tutor-panel">
-    <button type="button" :disabled="busy" :aria-expanded="expanded" @click="toggle">
-      {{ expanded ? labels.closeTutor : labels.aiTutor }}
+    <button type="button" class="tool-circle chat-launch" :disabled="busy" :aria-expanded="expanded"
+      :aria-label="expanded ? labels.closeTutor : labels.aiTutor" :title="labels.aiTutor" @click="toggle">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3v3M5 6h14a2 2 0 0 1 2 2v10H10l-5 4v-4H3V8a2 2 0 0 1 2-2Z"/>
+        <path d="M8 11v2m8-2v2"/>
+      </svg>
     </button>
-    <div v-if="expanded">
+    <div class="help-card" v-if="expanded" @keydown.esc="expanded = false">
+      <button type="button" @click="expanded = false">{{ labels.closeTutor }}</button>
+      <h3>{{ labels.aiTutor }}</h3>
       <p>{{ labels.aiPrivacy }}</p>
       <div role="log" :aria-label="labels.aiTutor">
         <div v-for="(turn, index) in turns" :key="index">

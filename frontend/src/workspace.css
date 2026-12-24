@@ -66,3 +66,43 @@ a { color: var(--ink); }
   .header-actions button { padding-inline: .65rem; }
   fieldset { grid-template-columns: 1fr; }
 }
+
+article { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; }
+.step-tools { position: sticky; top: 1rem; align-self: start; z-index: 1; }
+.step-tools:has(.help-card) { z-index: 3; }
+.tool-circle {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+  padding: .7rem;
+  border-width: 2px;
+  box-shadow: 0 4px 12px #16393714;
+}
+.tool-circle svg { width: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hint-launch { background: #fff3d9; border-color: #db982d; color: #804b05; }
+.chat-launch { background: #e4f1ff; border-color: #5282ae; color: #124e7c; }
+.tool-circle[aria-expanded=true] { outline: 3px solid currentColor; outline-offset: 2px; }
+.help-card {
+  position: absolute;
+  inset-inline-end: calc(100% + .7rem);
+  top: 0;
+  width: min(24rem, 100vw - 8rem);
+  max-height: min(32rem, 65dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: white;
+  padding: 1rem;
+  border: 1px solid #76989b;
+  border-radius: 1rem;
+  box-shadow: 0 12px 40px #18382e26;
+}
+.help-card h3 { margin: .4rem 0; }
+.help-card > button:first-child { float: inline-end; font-size: .85rem; }
+.help-card > p { clear: both; }
+@media (max-width: 36rem) {
+  article { gap: .5rem; }
+  .tool-circle { width: 2.8rem; height: 2.8rem; padding: .55rem; }
+  .help-card { position: fixed; inset: auto .65rem .65rem; width: auto; }
+}

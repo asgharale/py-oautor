@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, onMounted, ref, watchEffect } from 'vue'
 import { localizeError, messages } from './locales'
 
+import PracticeStep from './PracticeStep.vue'
 import LessonText from './LessonText.vue'
 const TutorPanel = defineAsyncComponent(() => import('./TutorPanel.vue'))
 import ReadAloud from './ReadAloud.vue'
@@ -270,7 +271,6 @@ onMounted(initialize)
       <p v-if="lesson.progress.status === 'mastered'" role="status">{{ t.mastered }}</p>
       <p v-else-if="lesson.progress.status === 'exhausted'" role="status">{{ t.exhausted }}</p>
       <p v-if="!lesson.problems.length">{{ t.noProblems }}</p>
-      <p v-if="lesson.problems.length && !lesson.ai_available">{{ t.aiUnavailable }}</p>
       <button
         v-if="lesson.problems.some(problem => problem.has_variants)"
         :disabled="busy || variant >= 1000000"
@@ -287,6 +287,7 @@ onMounted(initialize)
         <summary><bdi>{{ languageText(problem, 'title') }}</bdi></summary>
         <LessonText v-if="problem.body" :text="languageText(problem, 'body')" :problem-id="problem.id" />
         <article v-for="(step, stepIndex) in problem.steps" :key="step.id">
+        <div class="step-main">
         <p class="step-index" dir="auto">{{ locale === 'fa' ? 'گام' : 'Step' }} {{ (stepIndex + 1).toLocaleString(locale) }} / {{ problem.steps.length.toLocaleString(locale) }}</p>
         <form
           @input="delete results[step.id]" @submit.prevent="submitAnswer(problem, step)"
@@ -312,12 +313,24 @@ onMounted(initialize)
           <p v-if="results[step.id]" role="status">{{ results[step.id].correct ? t.correct : t.incorrect }}</p>
           <p v-else-if="lesson.progress.solved_steps[problem.id]?.includes(step.id)">{{ t.solved }}</p>
         </form>
+        <PracticeStep v-if="results[step.id]?.correct === false"
+          :key="step.id" :problem-id="problem.id" :locale="locale" />
+        </div>
+        <div class="step-tools">
         <div v-if="step.has_help" class="step-help">
           <button
-            type="button" :disabled="busy" :aria-expanded="Boolean(help[step.id])"
+            class="tool-circle hint-launch" type="button" :disabled="busy" :aria-expanded="Boolean(help[step.id])"
+            :aria-label="help[step.id] ? t.hideHints : t.hints" :title="t.hints"
             @click="help[step.id] ? delete help[step.id] : requestHelp(problem, step, 'list')"
-          >{{ help[step.id] ? t.hideHints : t.hints }}</button>
-          <template v-if="help[step.id]">
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 17c0-3-4-4-4-9a7 7 0 0 1 14 0c0 5-4 6-4 9zM10 20h4m-3 3h2"/>
+            </svg>
+          </button>
+          <div class="help-card" v-if="help[step.id]" @keydown.esc="delete help[step.id]">
+            <button type="button" @click="delete help[step.id]">{{ t.hideHints }}</button>
+            <h3>{{ t.hints }}</h3>
+            <LessonText :text="languageText(step, 'title')" :problem-id="problem.id" />
             <p>{{ t.helpCredit }}</p>
             <div v-for="(item, index) in help[step.id]" :key="item.id">
               <button
@@ -347,13 +360,14 @@ onMounted(initialize)
                 <p v-else-if="helpResults[item.id] === false" role="status">{{ t.incorrect }}</p>
               </template>
             </div>
-          </template>
+          </div>
         </div>
         <TutorPanel
           v-if="lesson.ai_available && step.gradable" :key="step.id + ':' + variant"
           :problem-id="problem.id" :labels="t"
           :request="(action, message) => requestTutor(problem, step, action, message)"
         />
+        </div>
         </article>
         <footer v-if="problem.source || problem.license" class="attribution">
           <span>{{ locale === 'fa' ? 'منبع تمرین' : 'Source' }}</span>
