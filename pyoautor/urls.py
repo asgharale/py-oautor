@@ -11,4 +11,5 @@ urlpatterns = [
     path("api/courses/", views.CourseList.as_view()),
     path("api/courses/<slug:course_slug>/lessons/", views.LessonList.as_view()),
     path("api/courses/<slug:course_slug>/lessons/<str:source_id>/", views.LessonDetail.as_view()),
+    path("api/courses/<slug:course_slug>/lessons/<str:source_id>/attempts/", views.submit_attempt),
 ]

@@ -1,9 +1,11 @@
 import json
+from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 
-from .models import Course, Enrollment, Lesson
+from .assessment import grade_answer, original_choice
+from .models import Attempt, Course, Enrollment, Lesson
 
 
 class StudentSessionTests(TestCase):
@@ -52,3 +54,45 @@ class StudentSessionTests(TestCase):
         step = response.json()["problems"][0]["steps"][0]
         self.assertEqual(step["title"], "Round 23,658.")
         self.assertNotIn("stepAnswer", step)
+
+    def test_submit_uses_displayed_variant_and_retries_do_not_duplicate_attempt(self):
+        student = get_user_model().objects.create_user("variant-student")
+        course = Course.objects.create(slug="variants", title="Variants")
+        Enrollment.objects.create(student=student, course=course)
+        Lesson.objects.create(
+            course=course, source_id="variant", title="Variants", position=0,
+            problems=[{
+                "id": "p1",
+                "steps": [{
+                    "id": "s1", "stepTitle": "Calculate @{n} + 1.",
+                    "variabilization": {"n": ["2", "5"], "answer": ["3", "6"]},
+                    "stepAnswer": ["@{answer}"], "answerType": "arithmetic",
+                }],
+            }],
+        )
+        self.client.force_login(student)
+        path = "/api/courses/variants/lessons/variant/"
+        problem = self.client.get(path + "?variant=4").json()["problems"][0]
+        self.assertEqual(self.client.get(path + "?variant=4").json()["problems"][0]["steps"], problem["steps"])
+        displayed = int(problem["steps"][0]["title"].split()[1])
+        request = {
+            "variant_token": problem["variant_token"], "step_id": "s1",
+            "request_id": str(uuid4()), "answer": str(displayed + 1),
+        }
+        for _ in range(2):
+            self.assertEqual(self.client.post(path + "attempts/", request, content_type="application/json").json(), {"correct": True})
+        self.assertEqual(Attempt.objects.count(), 1)
+        request["answer"] = "999"
+        self.assertEqual(self.client.post(path + "attempts/", request, content_type="application/json").status_code, 409)
+        request["request_id"] = str(uuid4())
+        self.assertEqual(self.client.post(path + "attempts/", request, content_type="application/json").json(), {"correct": False})
+
+    def test_arithmetic_and_original_variant_reference_values(self):
+        self.assertTrue(grade_answer("23,700", ["$$23700$$"], "arithmetic"))
+        self.assertTrue(grade_answer("237 * 100", ["$$23700$$"], "arithmetic"))
+        self.assertTrue(grade_answer(r"\frac{1}{2}", ["0.5"], "arithmetic"))
+        self.assertFalse(grade_answer("23600", ["$$23700$$"], "arithmetic"))
+        self.assertFalse(grade_answer("2**999", ["8"], "arithmetic"))
+        self.assertTrue(grade_answer("2*2*3", [r"$$2\times2\times3$$"], "string"))
+        self.assertFalse(grade_answer("12", [r"$$2\times2\times3$$"], "string"))
+        self.assertEqual([original_choice(seed, 12) for seed in ("phase4", "42", "abc", "")], [7, 3, 6, 7])

@@ -38,3 +38,20 @@ class Lesson(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class Attempt(models.Model):
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE)
+    request_id = models.UUIDField()
+    problem_id = models.CharField(max_length=100)
+    step_id = models.CharField(max_length=100)
+    variant = models.PositiveIntegerField()
+    answer = models.TextField()
+    correct = models.BooleanField()
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["student", "request_id"], name="unique_attempt_request"),
+        ]

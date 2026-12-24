@@ -46,3 +46,5 @@ Use an OATutor checkout with its content sources and the generated problem pool.
 ```
 
 In Django Admin, enroll a student in the imported course. From Vue, open **Elementary Algebra**, select **Lesson 1.1**, and expand a problem. The importer keeps authored answers, scaffolds, and skill mappings for later phases. The lesson API currently sends prompts and choices to enrolled students.
+
+Students can submit authored text, multiple-choice, and supported numeric answers. The backend records attempts and checks them against the exact displayed variant. For lessons with authored variable options, **Try another variant** selects a new seed without changing fixed questions. Existing content that requires symbolic, matrix, or other specialized equivalence is outside the current grading coverage.

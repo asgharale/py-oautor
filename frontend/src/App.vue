@@ -11,6 +11,8 @@ const course = ref(null)
 const lessons = ref([])
 const lesson = ref(null)
 const drafts = ref({})
+const results = ref({})
+const variant = ref(0)
 const busy = ref(false)
 const error = ref('')
 
@@ -72,6 +74,7 @@ function signOut() {
     course.value = null
     lesson.value = null
     drafts.value = {}
+    results.value = {}
   })
 }
 
@@ -82,11 +85,31 @@ function openCourse(selected) {
   })
 }
 
-function openLesson(selected) {
+function openLesson(selected, number = 0) {
   return run(async () => {
     const slug = encodeURIComponent(course.value.slug)
-    lesson.value = await api(`courses/${slug}/lessons/${encodeURIComponent(selected.source_id)}/`)
+    const source = encodeURIComponent(selected.source_id)
+    lesson.value = await api(`courses/${slug}/lessons/${source}/?variant=${number}`)
+    variant.value = number
     drafts.value = {}
+    results.value = {}
+  })
+}
+
+function submitAnswer(problem, step) {
+  return run(async () => {
+    const slug = encodeURIComponent(course.value.slug)
+    const source = encodeURIComponent(lesson.value.source_id)
+    results.value[step.id] = await api(`courses/${slug}/lessons/${source}/attempts/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': session.value.csrfToken },
+      body: JSON.stringify({
+        request_id: crypto.randomUUID(),
+        variant_token: problem.variant_token,
+        step_id: step.id,
+        answer: drafts.value[step.id],
+      }),
+    })
   })
 }
 
@@ -137,24 +160,33 @@ onMounted(initialize)
       <h1>{{ lesson.title }}</h1>
       <p v-if="lesson.topics">{{ lesson.topics }}</p>
       <p v-if="!lesson.problems.length">No problems are available in this lesson yet.</p>
-      <p v-if="lesson.problems.length">Practice preview. Answers are not submitted.</p>
+      <button
+        v-if="lesson.problems.some(problem => problem.has_variants)"
+        :disabled="busy || variant >= 1000000"
+        @click="openLesson(lesson, variant + 1)"
+      >Try another variant</button>
       <details v-for="problem in lesson.problems" :id="'problem-' + problem.id" :key="problem.id">
         <summary>{{ problem.title }}</summary>
         <LessonText v-if="problem.body" :text="problem.body" :problem-id="problem.id" />
-        <div v-for="step in problem.steps" :key="step.id">
+        <form
+          v-for="step in problem.steps" :key="step.id"
+          @input="delete results[step.id]" @submit.prevent="submitAnswer(problem, step)"
+        >
           <LessonText :text="step.title" :problem-id="problem.id" />
           <LessonText v-if="step.body" :text="step.body" :problem-id="problem.id" />
           <fieldset v-if="step.choices.length">
             <legend>Choose an answer</legend>
             <label v-for="(choice, index) in step.choices" :key="index" class="choice">
-              <input v-model="drafts[step.id]" type="radio" :name="step.id" :value="index">
+              <input v-model="drafts[step.id]" type="radio" :name="step.id" :value="choice">
               <LessonText :text="choice" :problem-id="problem.id" />
             </label>
           </fieldset>
           <template v-else-if="step.type === 'TextBox'">
-            <label>Answer <input v-model="drafts[step.id]" autocomplete="off"></label>
+            <label>Answer <input v-model="drafts[step.id]" autocomplete="off" maxlength="200"></label>
           </template>
-        </div>
+          <button v-if="step.gradable" :disabled="busy || !drafts[step.id]?.trim()" type="submit">Submit</button>
+          <p v-if="results[step.id]" role="status">{{ results[step.id].correct ? 'Correct' : 'Incorrect. Try again.' }}</p>
+        </form>
         <p v-if="problem.source || problem.license" class="attribution">
           {{ problem.source }} {{ problem.license }}
         </p>
@@ -169,8 +201,8 @@ body { margin: 0; }
 main { max-width: 46rem; margin: auto; padding: 2rem 1rem; }
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
 header a { color: #15574b; font-weight: 700; }
-form, section { background: white; padding: 1.5rem; border: 1px solid #d5e0dc; border-radius: .75rem; }
-form { max-width: 24rem; display: grid; gap: 1rem; }
+main > form, section { background: white; padding: 1.5rem; border: 1px solid #d5e0dc; border-radius: .75rem; }
+main > form { max-width: 24rem; display: grid; gap: 1rem; }
 h1 { margin: 0; }
 label { display: grid; gap: .35rem; }
 input, button { font: inherit; padding: .55rem .7rem; border-radius: .35rem; }
@@ -184,4 +216,6 @@ summary { cursor: pointer; font-weight: 600; }
 .attribution { font-size: .85rem; overflow-wrap: anywhere; }
 .choice { display: flex; align-items: baseline; gap: .5rem; }
 .choice p { margin: .25rem 0; }
+details form { display: grid; gap: .5rem; margin-bottom: 1rem; }
+details form > p { margin: 0; }
 </style>
