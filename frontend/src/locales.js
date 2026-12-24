@@ -12,6 +12,11 @@ export const messages = {
     correct: 'Correct', incorrect: 'Incorrect. Try again.', solved: 'Previously solved',
     hints: 'Hints', hideHints: 'Hide hints', hint: 'Hint', scaffold: 'Guided step',
     helpCredit: 'Opening a hint before your first answer removes mastery credit for that step.',
+    aiTutor: 'Persian AI tutor', closeTutor: 'Close AI tutor', aiHint: 'AI hint',
+    aiQuestion: 'Ask about this step', aiSend: 'Send', aiWorking: 'The tutor is responding…', you: 'You:',
+    aiPrivacy: 'Messages are saved in your tutor history and sent to the AI provider. Avoid personal information. AI help before your first answer affects mastery credit.',
+    aiUnavailable: 'AI tutor is unavailable. You can still use the authored hints.',
+    aiLimit: 'The AI tutor has reached its hourly request limit.', aiPending: 'The tutor is already answering.',
     figure: 'Problem figure', serverError: 'The server could not complete your request.',
     invalidCredentials: 'Invalid username or password.', missingCredentials: 'Enter a username and password.',
   },
@@ -28,12 +33,23 @@ export const messages = {
     correct: 'درست است', incorrect: 'نادرست است. دوباره تلاش کنید.', solved: 'قبلاً حل شده است',
     hints: 'راهنمایی‌ها', hideHints: 'پنهان کردن راهنمایی‌ها', hint: 'راهنمایی', scaffold: 'گام راهنما',
     helpCredit: 'اگر پیش از نخستین پاسخ راهنمایی را باز کنید، برای آن گام امتیاز تسلط نمی‌گیرید.',
+    aiTutor: 'معلم فارسی هوش مصنوعی', closeTutor: 'بستن گفت‌وگو با معلم', aiHint: 'راهنمایی هوش مصنوعی',
+    aiQuestion: 'دربارهٔ این گام بپرسید', aiSend: 'ارسال', aiWorking: 'معلم در حال پاسخ دادن است…', you: 'شما:',
+    aiPrivacy: 'پیام‌ها در تاریخچهٔ گفت‌وگوی شما ذخیره و به ارائه‌دهندهٔ هوش مصنوعی ارسال می‌شوند. اطلاعات شخصی وارد نکنید. دریافت راهنمایی پیش از نخستین پاسخ بر امتیاز تسلط اثر می‌گذارد.',
+    aiUnavailable: 'معلم هوش مصنوعی در دسترس نیست. همچنان می‌توانید از راهنمایی‌های درس استفاده کنید.',
+    aiLimit: 'به سقف درخواست ساعتی معلم هوش مصنوعی رسیده‌اید.', aiPending: 'معلم هنوز در حال پاسخ دادن است.',
     figure: 'تصویر تمرین', serverError: 'در انجام درخواست مشکلی پیش آمد.',
     invalidCredentials: 'نام کاربری یا رمز عبور نادرست است.', missingCredentials: 'نام کاربری و رمز عبور را وارد کنید.',
   },
 }
 
 export function localizeError(detail, locale) {
+  const providerErrors = {
+    'AI tutor is unavailable.': 'aiUnavailable',
+    'AI tutor request limit reached.': 'aiLimit',
+    'The tutor is already answering.': 'aiPending',
+  }
+  if (Object.hasOwn(providerErrors, detail)) return messages[locale][providerErrors[detail]]
   const key = Object.keys(messages.en).find(item => messages.en[item] === detail)
   return messages[locale][key ?? 'serverError']
 }

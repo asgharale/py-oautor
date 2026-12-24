@@ -64,3 +64,9 @@ To run an A/B experiment, create two lessons in the same course. In Django Admin
 ## Balochat production routes
 
 PyOAutor serves the root of `balochat.ir` and `www.balochat.ir`. Copylover uses `/copylover/` on both hosts and is routed by `/etc/nginx/snippets/copylover-balochat.conf`. Keep that include in the enabled Balochat site file. After checking out the reviewed release under `/opt/pyoautor`, run `sh scripts/deploy-balochat.sh <short-revision>`. It updates PyOAutor's own service and static files and checks both sites before and after deployment.
+
+## Persian AI tutor
+
+The tutor uses an OpenAI-compatible Chat Completions endpoint. Set `OPENAI_API_KEY` and `PYOAUTOR_AI_MODEL` in the backend environment, or in `/etc/pyoautor/app.env` on balochat.ir, and restart the PyOAutor service. Optionally set `PYOAUTOR_AI_BASE_URL` to an approved HTTPS provider base URL ending in its API version. The default is `https://api.openai.com/v1`. Keep credentials on the server. With no provider configured, the existing authored hints remain available and no AI requests are made.
+
+The tutor receives the visible problem, a lesson mastery percentage, and recent messages for the current step. PyOAutor omits learner account identifiers and authored answer keys from the request. Tutor messages are saved for that student's conversation, and event exports record usage metadata. Learners can make up to 12 requests per hour per course enrollment. Getting an AI reply before the first graded answer affects mastery credit in the same way as using an authored hint.

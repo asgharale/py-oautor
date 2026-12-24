@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, onMounted, ref, watchEffect } from 'vue
 import { localizeError, messages } from './locales'
 
 const LessonText = defineAsyncComponent(() => import('./LessonText.vue'))
+const TutorPanel = defineAsyncComponent(() => import('./TutorPanel.vue'))
 const locale = ref(localStorage.getItem('pyoautor-language') === 'en' ? 'en' : 'fa')
 const t = computed(() => messages[locale.value])
 const languageText = (item, key) => (locale.value === 'fa' ? item.translation_fa?.[key] : null) ?? item[key]
@@ -170,6 +171,19 @@ function requestHelp(problem, step, action, hint) {
   })
 }
 
+function requestTutor(problem, step, action, message) {
+  const slug = encodeURIComponent(course.value.slug)
+  const source = encodeURIComponent(lesson.value.source_id)
+  return api(`courses/${slug}/lessons/${source}/tutor/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': session.value.csrfToken },
+    body: JSON.stringify({
+      action, message, step_id: step.id, variant_token: problem.variant_token,
+      request_id: action === 'history' ? undefined : crypto.randomUUID(),
+    }),
+  })
+}
+
 onMounted(initialize)
 </script>
 
@@ -227,6 +241,7 @@ onMounted(initialize)
       <p v-if="lesson.progress.status === 'mastered'" role="status">{{ t.mastered }}</p>
       <p v-else-if="lesson.progress.status === 'exhausted'" role="status">{{ t.exhausted }}</p>
       <p v-if="!lesson.problems.length">{{ t.noProblems }}</p>
+      <p v-if="lesson.problems.length && !lesson.ai_available">{{ t.aiUnavailable }}</p>
       <button
         v-if="lesson.problems.some(problem => problem.has_variants)"
         :disabled="busy || variant >= 1000000"
@@ -293,6 +308,11 @@ onMounted(initialize)
             </div>
           </template>
         </div>
+        <TutorPanel
+          v-if="lesson.ai_available && step.gradable" :key="step.id + ':' + variant"
+          :problem-id="problem.id" :labels="t"
+          :request="(action, message) => requestTutor(problem, step, action, message)"
+        />
         </article>
         <p v-if="problem.source || problem.license" class="attribution" dir="ltr">
           {{ problem.source }} {{ problem.license }}

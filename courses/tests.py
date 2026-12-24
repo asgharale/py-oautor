@@ -1,12 +1,13 @@
 import json
+from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 
 from .adaptive import DEFAULT_PARAMETERS, update_mastery
 from .assessment import grade_answer, original_choice
-from .models import Attempt, Course, Enrollment, ExperimentAssignment, Lesson, LessonExperiment, TutorEvent
+from .models import Attempt, Course, Enrollment, ExperimentAssignment, Lesson, LessonExperiment, TutorEvent, TutorTurn
 from .persian import display_help
 
 
@@ -199,6 +200,56 @@ class StudentSessionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers["Content-Disposition"], 'attachment; filename="tutor-events.csv"')
         self.assertIn("'=csv", response.content.decode("utf-8-sig"))
+
+    @override_settings(PYOAUTOR_AI_KEY="test-key", PYOAUTOR_AI_MODEL="test-model")
+    @patch("courses.ai.reply", return_value="به رقم دهگان توجه کنید.")
+    def test_ai_uses_visible_context_and_keeps_history_private(self, reply):
+        user = get_user_model()
+        student = user.objects.create_user("ai-student")
+        other = user.objects.create_user("other-ai-student")
+        course = Course.objects.create(slug="ai", title="جبر")
+        for learner in (student, other):
+            Enrollment.objects.create(student=learner, course=course)
+        Lesson.objects.create(
+            course=course, source_id="rounding", title="گرد کردن", position=0,
+            learning_objectives={"rounding": 0.95},
+            problems=[{"id": "p1", "steps": [{
+                "id": "s1", "stepTitle": "Round 23,658.", "stepAnswer": ["23700"],
+                "answerType": "arithmetic", "knowledgeComponents": ["rounding"],
+            }]}],
+        )
+        self.client.force_login(student)
+        path = "/api/courses/ai/lessons/rounding/"
+        lesson = self.client.get(path).json()
+        self.assertTrue(lesson["ai_available"])
+        scope = {"variant_token": lesson["problems"][0]["variant_token"], "step_id": "s1"}
+        request = scope | {"action": "hint", "request_id": str(uuid4())}
+        for _ in range(2):
+            response = self.client.post(path + "tutor/", request, content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["turns"][0]["reply"], "به رقم دهگان توجه کنید.")
+        reply.assert_called_once()
+        self.assertNotIn("23700", str(reply.call_args))
+        self.assertNotIn("ai-student", str(reply.call_args))
+        chat = scope | {"action": "chat", "request_id": str(uuid4()), "message": "چرا؟"}
+        self.assertEqual(self.client.post(path + "tutor/", chat, content_type="application/json").status_code, 200)
+        self.assertEqual(len(reply.call_args.args[1]), 2)
+        self.assertEqual(TutorTurn.objects.count(), 2)
+        self.assertEqual(TutorEvent.objects.filter(kind=TutorEvent.Kind.AI_CHAT).count(), 1)
+        result = self.client.post(path + "attempts/", scope | {
+            "request_id": str(uuid4()), "answer": "23700",
+        }, content_type="application/json").json()
+        self.assertTrue(result["correct"])
+        self.assertTrue(Attempt.objects.get(student=student).used_help)
+        self.client.force_login(other)
+        self.assertEqual(self.client.post(path + "tutor/", scope | {"action": "history"}, content_type="application/json").status_code, 400)
+        other_token = self.client.get(path).json()["problems"][0]["variant_token"]
+        response = self.client.post(path + "tutor/", {
+            "action": "history", "step_id": "s1", "variant_token": other_token,
+        }, content_type="application/json")
+        self.assertEqual(response.json(), {"turns": []})
+        with override_settings(PYOAUTOR_AI_KEY=""):
+            self.assertFalse(self.client.get(path).json()["ai_available"])
 
     def test_arithmetic_and_original_variant_reference_values(self):
         self.assertTrue(grade_answer("23,700", ["$$23700$$"], "arithmetic"))

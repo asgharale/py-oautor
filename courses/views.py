@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 from hashlib import sha256
 
 from django.contrib.auth import authenticate, login, logout
@@ -10,16 +11,17 @@ from django.middleware.csrf import get_token
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
+from django.utils import timezone
 from rest_framework import generics, serializers, status
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 
+from . import ai, persian
 from .adaptive import lesson_progress
 from .assessment import choose_variables, grade_answer, substitute
 from .experiments import assigned_lesson
-from .models import Attempt, Course, Enrollment, Lesson, LessonExperiment, StepHelp, TutorEvent
-from . import persian
+from .models import Attempt, Course, Enrollment, Lesson, LessonExperiment, StepHelp, TutorEvent, TutorTurn
 
 
 def session_response(request):
@@ -95,9 +97,13 @@ class LessonSummarySerializer(serializers.ModelSerializer):
 class LessonSerializer(LessonSummarySerializer):
     problems = serializers.SerializerMethodField()
     progress = serializers.SerializerMethodField()
+    ai_available = serializers.SerializerMethodField()
 
     class Meta(LessonSummarySerializer.Meta):
-        fields = LessonSummarySerializer.Meta.fields + ["problems", "progress"]
+        fields = LessonSummarySerializer.Meta.fields + ["problems", "progress", "ai_available"]
+
+    def get_ai_available(self, lesson):
+        return ai.provider_ready()
 
     def get_progress(self, lesson):
         return lesson_progress(self.context["request"].user, lesson)
@@ -250,7 +256,10 @@ def submit_attempt(request, course_slug, source_id):
         "lesson": lesson, "problem_id": help_key["problem_id"], "step_id": step["id"],
         "variant": help_key["variant"], "answer": data["answer"],
     }
-    used_help = StepHelp.objects.filter(**help_key).exclude(opened=[]).exists()
+    used_help = (
+        StepHelp.objects.filter(**help_key).exclude(opened=[]).exists()
+        or TutorTurn.objects.filter(**help_key, state=TutorTurn.State.COMPLETE).exists()
+    )
     attempt, created = Attempt.objects.get_or_create(
         student=request.user, request_id=data["request_id"],
         defaults=fields | {
@@ -347,3 +356,103 @@ def step_help(request, course_slug, source_id):
                     item["translation_fa"].update(title=translated[0], text=translated[1])
         hints.append(item)
     return Response({"hints": hints, "correct": correct})
+
+
+class TutorRequest(StepRequest):
+    action = serializers.ChoiceField(choices=["history", "hint", "chat"])
+    request_id = serializers.UUIDField(required=False)
+    message = serializers.CharField(max_length=1000, required=False)
+
+    def validate(self, data):
+        if data["action"] != "history" and not data.get("request_id"):
+            raise ValidationError({"request_id": "Provide a request ID."})
+        if data["action"] == "chat" and not data.get("message"):
+            raise ValidationError({"message": "Enter a message."})
+        return data
+
+
+def recent_tutor_turns(scope, limit):
+    turns = TutorTurn.objects.filter(**scope, state=TutorTurn.State.COMPLETE).order_by("-pk")[:limit]
+    return list(reversed(list(turns.values("kind", "message", "reply"))))
+
+
+def unavailable_tutor():
+    return Response({"detail": "AI tutor is unavailable."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+@api_view(["POST"])
+def tutor(request, course_slug, source_id):
+    submission = TutorRequest(data=request.data)
+    submission.is_valid(raise_exception=True)
+    data = submission.validated_data
+    action = data["action"]
+    with transaction.atomic():
+        lesson, step, _, variables, scope = resolve_step(request, course_slug, source_id, data)
+        if action == "history":
+            return Response({"turns": recent_tutor_turns(scope, 12)})
+        if not ai.provider_ready():
+            return unavailable_tutor()
+        message = data.get("message", "") if action == "chat" else ""
+        enrollment = scope["enrollment"]
+        request_id = data["request_id"]
+        existing = TutorTurn.objects.filter(enrollment=enrollment, request_id=request_id).first()
+        if existing:
+            if (
+                any(getattr(existing, key) != value for key, value in scope.items())
+                or existing.kind != action or existing.message != message
+            ):
+                return Response({"detail": "This submission ID has already been used."}, status=409)
+            if existing.state == TutorTurn.State.COMPLETE:
+                return Response({"turns": recent_tutor_turns(scope, 12)})
+            if existing.state == TutorTurn.State.FAILED:
+                return unavailable_tutor()
+            return Response({"detail": "The tutor is already answering."}, status=409)
+
+        recent = TutorTurn.objects.filter(enrollment=enrollment)
+        if recent.filter(created_at__gte=timezone.now() - timedelta(hours=1)).count() >= 12:
+            return Response({"detail": "AI tutor request limit reached."}, status=429)
+        if recent.filter(
+            state=TutorTurn.State.PENDING, created_at__gte=timezone.now() - timedelta(seconds=45),
+        ).exists():
+            return Response({"detail": "The tutor is already answering."}, status=409)
+        turn = TutorTurn.objects.create(**scope, kind=action, message=message, request_id=request_id)
+        history = recent_tutor_turns(scope, 5) if action == "chat" else []
+        problem = next(item for item in lesson.problems if item["id"] == scope["problem_id"])
+        if lesson.source_id == persian.LESSON:
+            title, body = persian.display_problem(problem)
+            prompt, _ = persian.display_step(step)
+        else:
+            title, body = problem.get("title"), problem.get("body")
+            prompt = step.get("stepTitle")
+        context = {
+            "lesson": lesson.topics[:300],
+            "problem": substitute(title, variables)[:300],
+            "body": substitute(body, variables)[:1200],
+            "step": substitute(prompt, variables)[:1200],
+            "step_detail": substitute(step.get("stepBody"), variables)[:800],
+            "mastery_percent": lesson_progress(request.user, lesson)["mastery_percent"],
+        }
+
+    messages = []
+    for previous in history:
+        messages.extend([
+            {"role": "user", "content": previous["message"] or "یک راهنمایی کوتاه بده."},
+            {"role": "assistant", "content": previous["reply"]},
+        ])
+    try:
+        output = ai.reply(context, messages, message or "فقط یک راهنمایی کوتاه برای گام بعد بده.")
+    except ai.ProviderUnavailable:
+        TutorTurn.objects.filter(pk=turn.pk).update(state=TutorTurn.State.FAILED)
+        return unavailable_tutor()
+
+    with transaction.atomic():
+        Enrollment.objects.select_for_update().get(pk=enrollment.pk)
+        turn.reply = output
+        turn.state = TutorTurn.State.COMPLETE
+        turn.save(update_fields=["reply", "state"])
+        TutorEvent.objects.create(
+            student=request.user, lesson=lesson,
+            kind=TutorEvent.Kind.AI_HINT if action == "hint" else TutorEvent.Kind.AI_CHAT,
+            payload={"turn_id": turn.pk, "problem_id": scope["problem_id"], "step_id": scope["step_id"]},
+        )
+    return Response({"turns": recent_tutor_turns(scope, 12)})

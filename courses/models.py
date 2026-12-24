@@ -145,6 +145,8 @@ class TutorEvent(models.Model):
         SCAFFOLD = "scaffold", "تکمیل گام راهنما"
         MASTERY = "mastery", "تسلط بر درس"
         ASSIGNMENT = "assignment", "تخصیص آزمایش"
+        AI_HINT = "ai_hint", "راهنمایی هوش مصنوعی"
+        AI_CHAT = "ai_chat", "گفت‌وگو با معلم هوش مصنوعی"
 
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE)
@@ -160,3 +162,29 @@ class TutorEvent(models.Model):
                 name="unique_lesson_mastery_event",
             ),
         ]
+
+
+class TutorTurn(models.Model):
+    class State(models.TextChoices):
+        PENDING = "pending", "در انتظار"
+        COMPLETE = "complete", "تکمیل شده"
+        FAILED = "failed", "ناموفق"
+
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.CASCADE)
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE)
+    problem_id = models.CharField(max_length=100)
+    step_id = models.CharField(max_length=100)
+    variant = models.PositiveIntegerField()
+    version = models.CharField(max_length=64)
+    request_id = models.UUIDField()
+    kind = models.CharField(max_length=4, choices=[("hint", "راهنمایی"), ("chat", "گفت‌وگو")])
+    message = models.TextField(blank=True)
+    reply = models.TextField(blank=True)
+    state = models.CharField(max_length=8, choices=State.choices, default=State.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["enrollment", "request_id"], name="unique_tutor_request"),
+        ]
+        indexes = [models.Index(fields=["enrollment", "created_at"], name="tutor_turn_recent")]
