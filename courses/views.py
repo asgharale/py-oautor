@@ -6,7 +6,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.core import signing
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
@@ -17,7 +17,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 
-from . import ai, persian
+from . import ai, persian, tts
 from .adaptive import lesson_progress
 from .assessment import choose_variables, grade_answer, substitute
 from .experiments import assigned_lesson
@@ -98,12 +98,16 @@ class LessonSerializer(LessonSummarySerializer):
     problems = serializers.SerializerMethodField()
     progress = serializers.SerializerMethodField()
     ai_available = serializers.SerializerMethodField()
+    speech_available = serializers.SerializerMethodField()
 
     class Meta(LessonSummarySerializer.Meta):
-        fields = LessonSummarySerializer.Meta.fields + ["problems", "progress", "ai_available"]
+        fields = LessonSummarySerializer.Meta.fields + ["problems", "progress", "ai_available", "speech_available"]
 
     def get_ai_available(self, lesson):
         return ai.provider_ready()
+
+    def get_speech_available(self, lesson):
+        return lesson.source_id == persian.LESSON and tts.voice_path() is not None
 
     def get_progress(self, lesson):
         return lesson_progress(self.context["request"].user, lesson)
@@ -456,3 +460,47 @@ def tutor(request, course_slug, source_id):
             payload={"turn_id": turn.pk, "problem_id": scope["problem_id"], "step_id": scope["step_id"]},
         )
     return Response({"turns": recent_tutor_turns(scope, 12)})
+
+
+class SpeechRequest(StepRequest):
+    part = serializers.ChoiceField(choices=["intro", "prompt", "hint"])
+    hint_id = serializers.CharField(max_length=100, required=False)
+
+
+@api_view(["POST"])
+def lesson_speech(request, course_slug, source_id):
+    submission = SpeechRequest(data=request.data)
+    submission.is_valid(raise_exception=True)
+    data = submission.validated_data
+    with transaction.atomic():
+        lesson, step, seed, variables, scope = resolve_step(request, course_slug, source_id, data)
+        if lesson.source_id != persian.LESSON or tts.voice_path() is None:
+            return Response({"detail": "Persian audio is unavailable."}, status=503)
+        if data["part"] == "intro":
+            text = (
+                "در درس آشنایی با اعداد طبیعی، ارزش مکانی رقم‌ها، گرد کردن، "
+                "بخش‌پذیری، تجزیه به عامل‌های اول و کوچک‌ترین مضرب مشترک را تمرین می‌کنیم."
+            )
+        elif data["part"] == "prompt":
+            problem = next(item for item in lesson.problems if item["id"] == scope["problem_id"])
+            _, body = persian.display_problem(problem)
+            prompt, labels = persian.display_step(step)
+            options = " گزینه‌ها: " + "؛ ".join(labels) if labels else ""
+            text = substitute(" ".join(filter(None, [body, prompt, options])), variables)
+        else:
+            progress = StepHelp.objects.filter(**scope).first()
+            hint_id = data.get("hint_id")
+            pathway = (step.get("hints") or {}).get("DefaultPathway") or []
+            hint = next((item for item in pathway if item["id"] == hint_id), None)
+            if not progress or hint_id not in progress.opened or hint is None:
+                raise ValidationError({"hint_id": "Open the hint before listening."})
+            translated = persian.display_help(hint)
+            if translated is None:
+                return Response({"detail": "Persian audio is unavailable."}, status=503)
+            selected = variables | choose_variables(hint.get("variabilization"), seed)
+            text = substitute(translated[1], selected)
+    try:
+        audio = tts.synthesize(text)
+    except tts.SpeechUnavailable:
+        return Response({"detail": "Persian audio is unavailable."}, status=503)
+    return HttpResponse(audio, content_type="audio/wav", headers={"Cache-Control": "private, no-store"})

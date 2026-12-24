@@ -251,6 +251,33 @@ class StudentSessionTests(TestCase):
         with override_settings(PYOAUTOR_AI_KEY=""):
             self.assertFalse(self.client.get(path).json()["ai_available"])
 
+    @patch("courses.tts.voice_path", return_value="test-voice.onnx")
+    @patch("courses.tts.synthesize", return_value=b"RIFF-test-wave")
+    def test_speech_uses_persian_prompt_and_gates_unopened_hint(self, synthesize, voice_path):
+        student = get_user_model().objects.create_user("speech-student")
+        course = Course.objects.create(slug="speech", title="جبر")
+        Enrollment.objects.create(student=student, course=course)
+        Lesson.objects.create(
+            course=course, source_id="2WuEiR1X-8H3f-DqjgOgrf33", title="Whole numbers", position=0,
+            problems=[{"id": "a53b893whole1", "steps": [{
+                "id": "a53b893whole1a", "stepTitle": "Round 23,658.", "stepAnswer": ["23700"],
+                "hints": {"DefaultPathway": [{"id": "a53b893whole1a-h1", "type": "hint", "text": "Find the digit."}]},
+            }]}],
+        )
+        self.client.force_login(student)
+        path = "/api/courses/speech/lessons/2WuEiR1X-8H3f-DqjgOgrf33/"
+        lesson = self.client.get(path).json()
+        self.assertTrue(lesson["speech_available"])
+        scope = {"variant_token": lesson["problems"][0]["variant_token"], "step_id": "a53b893whole1a"}
+        response = self.client.post(path + "speech/", scope | {"part": "prompt"}, content_type="application/json")
+        self.assertEqual(response.headers["Content-Type"], "audio/wav")
+        self.assertIn("۲۳٬۶۵۸", synthesize.call_args.args[0])
+        hint = {"hint_id": "a53b893whole1a-h1"}
+        self.assertEqual(self.client.post(path + "speech/", scope | hint | {"part": "hint"}, content_type="application/json").status_code, 400)
+        self.client.post(path + "help/", scope | hint | {"action": "open"}, content_type="application/json")
+        self.assertEqual(self.client.post(path + "speech/", scope | hint | {"part": "hint"}, content_type="application/json").status_code, 200)
+        self.assertEqual(synthesize.call_args.args[0], "رقم صدگان عدد را پیدا کنید.")
+
     def test_arithmetic_and_original_variant_reference_values(self):
         self.assertTrue(grade_answer("23,700", ["$$23700$$"], "arithmetic"))
         self.assertTrue(grade_answer("۲۳٬۷۰۰", ["$$23700$$"], "arithmetic"))

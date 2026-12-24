@@ -4,6 +4,7 @@ import { localizeError, messages } from './locales'
 
 const LessonText = defineAsyncComponent(() => import('./LessonText.vue'))
 const TutorPanel = defineAsyncComponent(() => import('./TutorPanel.vue'))
+const ReadAloud = defineAsyncComponent(() => import('./ReadAloud.vue'))
 const locale = ref(localStorage.getItem('pyoautor-language') === 'en' ? 'en' : 'fa')
 const t = computed(() => messages[locale.value])
 const languageText = (item, key) => (locale.value === 'fa' ? item.translation_fa?.[key] : null) ?? item[key]
@@ -33,6 +34,7 @@ const displayedProblems = computed(() => {
   const problems = lesson.value?.problems ?? []
   return browseProblems.value ? problems : problems.filter(problem => problem.id === activeProblem.value)
 })
+const firstProblem = computed(() => lesson.value?.problems.find(problem => problem.steps.length))
 const busy = ref(false)
 const error = ref('')
 
@@ -184,6 +186,20 @@ function requestTutor(problem, step, action, message) {
   })
 }
 
+async function requestSpeech(problem, step, part, hintId) {
+  const slug = encodeURIComponent(course.value.slug)
+  const source = encodeURIComponent(lesson.value.source_id)
+  const response = await fetch(`/api/courses/${slug}/lessons/${source}/speech/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': session.value.csrfToken },
+    body: JSON.stringify({ variant_token: problem.variant_token, step_id: step.id, part, hint_id: hintId }),
+  })
+  if (!response.ok || !response.headers.get('Content-Type')?.startsWith('audio/wav')) {
+    throw new Error(t.value.speechUnavailable)
+  }
+  return response.blob()
+}
+
 onMounted(initialize)
 </script>
 
@@ -236,6 +252,11 @@ onMounted(initialize)
       <button :disabled="busy" @click="lesson = null">{{ t.allLessons }}</button>
       <h1 dir="auto">{{ languageText(lesson, 'title') }}</h1>
       <p v-if="lesson.topics" dir="auto">{{ languageText(lesson, 'topics') }}</p>
+      <ReadAloud
+        v-if="lesson.speech_available && firstProblem" :key="lesson.source_id"
+        :label="t.listenIntro" :loading="t.loadingSpeech" :unavailable="t.speechUnavailable"
+        :request="() => requestSpeech(firstProblem, firstProblem.steps[0], 'intro')"
+      />
       <p aria-live="polite">{{ t.mastery }}: {{ percent.format(lesson.progress.mastery_percent / 100) }}</p>
       <progress :aria-label="t.mastery" :value="lesson.progress.mastery_percent" max="100"></progress>
       <p v-if="lesson.progress.status === 'mastered'" role="status">{{ t.mastered }}</p>
@@ -262,6 +283,11 @@ onMounted(initialize)
         >
           <LessonText :id="'prompt-' + step.id" :text="languageText(step, 'title')" :problem-id="problem.id" />
           <LessonText v-if="step.body" :text="step.body" :problem-id="problem.id" />
+          <ReadAloud
+            v-if="lesson.speech_available" :key="step.id + ':' + variant"
+            :label="t.listenPrompt" :loading="t.loadingSpeech" :unavailable="t.speechUnavailable"
+            :request="() => requestSpeech(problem, step, 'prompt')"
+          />
           <fieldset v-if="step.choices.length">
             <legend :aria-describedby="'prompt-' + step.id">{{ t.choose }}</legend>
             <label v-for="(choice, index) in step.choices" :key="index" class="choice">
@@ -291,6 +317,11 @@ onMounted(initialize)
               <template v-else>
                 <h3 dir="auto">{{ languageText(item, 'title') }}</h3>
                 <LessonText :id="'hint-prompt-' + item.id" :text="languageText(item, 'text')" :problem-id="problem.id" />
+                <ReadAloud
+                  v-if="lesson.speech_available && item.translation_fa?.text"
+                  :label="t.listenHint" :loading="t.loadingSpeech" :unavailable="t.speechUnavailable"
+                  :request="() => requestSpeech(problem, step, 'hint', item.id)"
+                />
                 <form v-if="item.type === 'scaffold' && !item.completed" @submit.prevent="requestHelp(problem, step, 'answer', item)">
                   <fieldset v-if="item.choices.length">
                     <legend>{{ t.choose }}</legend>
