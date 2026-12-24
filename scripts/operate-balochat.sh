@@ -47,6 +47,7 @@ monitor)
     psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT 1 FROM courses_lesson LIMIT 1' | grep -qx 1
     test -n "$(find "$base" -maxdepth 2 -name SHA256SUMS -mmin -1560 -print -quit)"
     sh scripts/check-balochat-routes.sh
+    sh scripts/check-balochat-assets.sh
     ;;
 *) echo "Usage: $0 backup | restore-test DIRECTORY | monitor" >&2; exit 2 ;;
 esac

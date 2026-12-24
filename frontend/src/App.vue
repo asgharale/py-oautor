@@ -287,7 +287,7 @@ onMounted(initialize)
         <summary><bdi>{{ languageText(problem, 'title') }}</bdi></summary>
         <LessonText v-if="problem.body" :text="languageText(problem, 'body')" :problem-id="problem.id" />
         <article v-for="(step, stepIndex) in problem.steps" :key="step.id">
-        <p class="step-index">{{ locale === 'fa' ? 'گام' : 'Step' }} {{ (stepIndex + 1).toLocaleString(locale) }} / {{ problem.steps.length.toLocaleString(locale) }}</p>
+        <p class="step-index" dir="auto">{{ locale === 'fa' ? 'گام' : 'Step' }} {{ (stepIndex + 1).toLocaleString(locale) }} / {{ problem.steps.length.toLocaleString(locale) }}</p>
         <form
           @input="delete results[step.id]" @submit.prevent="submitAnswer(problem, step)"
         >

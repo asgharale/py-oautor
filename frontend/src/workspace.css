@@ -46,6 +46,7 @@ article form { display: grid; gap: .75rem; }
 article form > button { justify-self: start; }
 .lesson-text { min-width: 0; overflow-wrap: anywhere; }
 .lesson-text p { margin: .3rem 0; }
+.attribution a { overflow-wrap: anywhere; }
 .lesson-text img, audio { max-width: 100%; }
 .plain-text { white-space: pre-line; }
 article form > .lesson-text:first-child { font-size: 1.12rem; font-weight: bold; }
