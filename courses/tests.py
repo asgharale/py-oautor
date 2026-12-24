@@ -4,6 +4,7 @@ from uuid import uuid4
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 
+from .adaptive import DEFAULT_PARAMETERS, update_mastery
 from .assessment import grade_answer, original_choice
 from .models import Attempt, Course, Enrollment, Lesson
 
@@ -80,12 +81,20 @@ class StudentSessionTests(TestCase):
             "request_id": str(uuid4()), "answer": str(displayed + 1),
         }
         for _ in range(2):
-            self.assertEqual(self.client.post(path + "attempts/", request, content_type="application/json").json(), {"correct": True})
+            self.assertTrue(self.client.post(path + "attempts/", request, content_type="application/json").json()["correct"])
         self.assertEqual(Attempt.objects.count(), 1)
         request["answer"] = "999"
         self.assertEqual(self.client.post(path + "attempts/", request, content_type="application/json").status_code, 409)
         request["request_id"] = str(uuid4())
-        self.assertEqual(self.client.post(path + "attempts/", request, content_type="application/json").json(), {"correct": False})
+        self.assertFalse(self.client.post(path + "attempts/", request, content_type="application/json").json()["correct"])
+
+    def test_bkt_reference_observations(self):
+        first = update_mastery(0.1, True, DEFAULT_PARAMETERS)
+        self.assertAlmostEqual(first, 0.55)
+        self.assertAlmostEqual(update_mastery(first, True, DEFAULT_PARAMETERS), 0.925)
+        wrong = update_mastery(0.1, False, DEFAULT_PARAMETERS)
+        self.assertAlmostEqual(wrong, 0.11097560975609756)
+        self.assertAlmostEqual(update_mastery(wrong, True, DEFAULT_PARAMETERS), 0.5761627906976745)
 
     def test_arithmetic_and_original_variant_reference_values(self):
         self.assertTrue(grade_answer("23,700", ["$$23700$$"], "arithmetic"))

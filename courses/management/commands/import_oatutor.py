@@ -29,6 +29,8 @@ class Command(BaseCommand):
         source = checkout / "src/content-sources/oatutor"
         plans = read_json(source / "coursePlans.json")
         skills = read_json(source / "skillModel.json")
+        parameter_file = source / "bkt-params/defaultBKTParams.json"
+        parameters = read_json(parameter_file) if parameter_file.is_file() else {}
         pool = read_json(checkout / "generated/processed-content-pool/oatutor.json")
         matching = [plan for plan in plans if plan["courseName"] == options["course"]]
         if len(matching) != 1:
@@ -55,6 +57,11 @@ class Command(BaseCommand):
             slug=options["slug"], defaults={"title": options["course"]},
         )
         for position, lesson in lessons:
+            lesson_skills = set(lesson.get("learningObjectives") or {})
+            lesson_skills.update(
+                skill for problem in by_lesson[lesson["id"]] for step in problem.get("steps", [])
+                for skill in step["knowledgeComponents"]
+            )
             Lesson.objects.update_or_create(
                 course=course,
                 source_id=lesson["id"],
@@ -64,6 +71,7 @@ class Command(BaseCommand):
                     "position": position,
                     "learning_objectives": lesson.get("learningObjectives") or {},
                     "problems": by_lesson[lesson["id"]],
+                    "skill_parameters": {skill: parameters[skill] for skill in lesson_skills if skill in parameters},
                 },
             )
         count = sum(map(len, by_lesson.values()))

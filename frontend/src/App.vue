@@ -1,5 +1,5 @@
 <script setup>
-import { defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 
 const LessonText = defineAsyncComponent(() => import('./LessonText.vue'))
 
@@ -13,6 +13,12 @@ const lesson = ref(null)
 const drafts = ref({})
 const results = ref({})
 const variant = ref(0)
+const activeProblem = ref(null)
+const browseProblems = ref(false)
+const displayedProblems = computed(() => {
+  const problems = lesson.value?.problems ?? []
+  return browseProblems.value ? problems : problems.filter(problem => problem.id === activeProblem.value)
+})
 const busy = ref(false)
 const error = ref('')
 
@@ -91,6 +97,8 @@ function openLesson(selected, number = 0) {
     const source = encodeURIComponent(selected.source_id)
     lesson.value = await api(`courses/${slug}/lessons/${source}/?variant=${number}`)
     variant.value = number
+    activeProblem.value = lesson.value.progress.next_problem_id
+    browseProblems.value = false
     drafts.value = {}
     results.value = {}
   })
@@ -100,7 +108,7 @@ function submitAnswer(problem, step) {
   return run(async () => {
     const slug = encodeURIComponent(course.value.slug)
     const source = encodeURIComponent(lesson.value.source_id)
-    results.value[step.id] = await api(`courses/${slug}/lessons/${source}/attempts/`, {
+    const result = await api(`courses/${slug}/lessons/${source}/attempts/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': session.value.csrfToken },
       body: JSON.stringify({
@@ -110,6 +118,8 @@ function submitAnswer(problem, step) {
         answer: drafts.value[step.id],
       }),
     })
+    results.value[step.id] = result
+    lesson.value.progress = result.progress
   })
 }
 
@@ -159,13 +169,23 @@ onMounted(initialize)
       <button :disabled="busy" @click="lesson = null">All lessons</button>
       <h1>{{ lesson.title }}</h1>
       <p v-if="lesson.topics">{{ lesson.topics }}</p>
+      <p>Lesson mastery: {{ lesson.progress.mastery_percent }}%</p>
+      <progress aria-label="Lesson mastery" :value="lesson.progress.mastery_percent" max="100"></progress>
+      <p v-if="lesson.progress.status === 'mastered'" role="status">Lesson mastered.</p>
+      <p v-else-if="lesson.progress.status === 'exhausted'" role="status">No more adaptive problems are available.</p>
       <p v-if="!lesson.problems.length">No problems are available in this lesson yet.</p>
       <button
         v-if="lesson.problems.some(problem => problem.has_variants)"
         :disabled="busy || variant >= 1000000"
         @click="openLesson(lesson, variant + 1)"
       >Try another variant</button>
-      <details v-for="problem in lesson.problems" :id="'problem-' + problem.id" :key="problem.id">
+      <button v-if="lesson.problems.length" :disabled="busy" @click="browseProblems = !browseProblems">
+        {{ browseProblems ? 'Return to adaptive practice' : 'Browse all problems' }}
+      </button>
+      <details
+        v-for="problem in displayedProblems" :id="'problem-' + problem.id" :key="problem.id"
+        :open="!browseProblems"
+      >
         <summary>{{ problem.title }}</summary>
         <LessonText v-if="problem.body" :text="problem.body" :problem-id="problem.id" />
         <form
@@ -186,11 +206,16 @@ onMounted(initialize)
           </template>
           <button v-if="step.gradable" :disabled="busy || !drafts[step.id]?.trim()" type="submit">Submit</button>
           <p v-if="results[step.id]" role="status">{{ results[step.id].correct ? 'Correct' : 'Incorrect. Try again.' }}</p>
+          <p v-else-if="lesson.progress.solved_steps[problem.id]?.includes(step.id)">Previously solved</p>
         </form>
         <p v-if="problem.source || problem.license" class="attribution">
           {{ problem.source }} {{ problem.license }}
         </p>
       </details>
+      <button
+        v-if="!browseProblems && lesson.progress.next_problem_id && activeProblem !== lesson.progress.next_problem_id"
+        :disabled="busy" @click="activeProblem = lesson.progress.next_problem_id"
+      >Next problem</button>
     </section>
   </main>
 </template>

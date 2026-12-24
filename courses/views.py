@@ -14,6 +14,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from .adaptive import lesson_progress
 from .assessment import choose_variables, grade_answer, substitute
 from .models import Attempt, Course, Lesson
 
@@ -78,9 +79,13 @@ class LessonSummarySerializer(serializers.ModelSerializer):
 
 class LessonSerializer(LessonSummarySerializer):
     problems = serializers.SerializerMethodField()
+    progress = serializers.SerializerMethodField()
 
     class Meta(LessonSummarySerializer.Meta):
-        fields = LessonSummarySerializer.Meta.fields + ["problems"]
+        fields = LessonSummarySerializer.Meta.fields + ["problems", "progress"]
+
+    def get_progress(self, lesson):
+        return lesson_progress(self.context["request"].user, lesson)
 
     def get_problems(self, lesson):
         student = self.context["request"].user
@@ -191,4 +196,4 @@ def submit_attempt(request, course_slug, source_id):
     )
     if any(getattr(attempt, key) != value for key, value in fields.items()):
         return Response({"detail": "This submission ID has already been used."}, status=status.HTTP_409_CONFLICT)
-    return Response({"correct": attempt.correct})
+    return Response({"correct": attempt.correct, "progress": lesson_progress(request.user, lesson)})

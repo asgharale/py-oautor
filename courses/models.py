@@ -28,6 +28,7 @@ class Lesson(models.Model):
     topics = models.TextField(blank=True)
     position = models.PositiveIntegerField()
     learning_objectives = models.JSONField(default=dict)
+    skill_parameters = models.JSONField(default=dict, blank=True)
     problems = models.JSONField(default=list)
 
     class Meta:
