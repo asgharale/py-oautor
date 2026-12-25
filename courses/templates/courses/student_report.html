@@ -1,0 +1,31 @@
+{% extends "courses/staff_base.html" %}
+{% block workspace %}
+<nav>
+  <a href="{% url 'staff_students' %}">همهٔ دانش‌آموزان</a>
+  {% if perms.auth.change_user %}<a href="{% url 'admin:auth_user_change' student.pk %}">حساب دانش‌آموز</a>{% endif %}
+  {% if perms.courses.add_enrollment %}<a href="{% url 'admin:courses_enrollment_add' %}?student={{ student.pk }}">ثبت‌نام در دوره</a>{% endif %}
+</nav>
+<h2>{{ student.get_full_name|default:student.username }}</h2>
+<p>دوره‌ها{% for course in courses %} · {{ course.title }}{% empty %} · ثبت‌نام نشده{% endfor %}</p>
+<ul class="stats">
+  <li>پاسخ‌ها <strong>{{ attempts }}</strong></li>
+  <li>درست <strong>{{ correct }}</strong></li>
+  <li>با راهنمایی <strong>{{ helped }}</strong></li>
+</ul>
+<p>برچسب مهارت‌ها بر اساس اولین پاسخ‌های بدون راهنمایی است. دست‌کم سه مشاهده لازم است. از ۸۰٪ پاسخ درست به بالا «نقطهٔ قوت» و کمتر از ۶۰٪ «نیازمند تمرین» است.</p>
+{% for lesson in topics %}
+<section>
+  <h2>{{ lesson.title }}{% if lesson.topic %} · {{ lesson.topic }}{% endif %}</h2>
+  <p>{{ lesson.course }} · {{ lesson.right }} پاسخ درست از {{ lesson.count }} · {{ lesson.helped }} پاسخ با راهنمایی · تسلط درس {{ lesson.mastery }}٪</p>
+  {% if lesson.skills %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>مهارت</th><th>درست بدون راهنمایی</th><th>تسلط برآوردی BKT</th><th>تحلیل</th></tr></thead>
+    <tbody>{% for skill in lesson.skills %}
+      <tr><td><bdi>{{ skill.name }}</bdi></td><td>{{ skill.right }} از {{ skill.total }}</td>
+      <td>{% if skill.mastery is not None %}{{ skill.mastery }}٪{% else %}—{% endif %}</td><td>{{ skill.label }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>هنوز شواهد کافی برای تحلیل مهارت‌های این درس ثبت نشده است.</p>{% endif %}
+</section>
+{% empty %}<p>هنوز پاسخی برای این دانش‌آموز ثبت نشده است.</p>{% endfor %}
+{% endblock %}

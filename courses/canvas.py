@@ -111,7 +111,7 @@ def launch(request):
     ):
         return failure("این پیوند یا نقش کاربری برای ورود به درس مجاز نیست.", 403)
     lesson = Lesson.objects.select_related("course").filter(
-        course__slug=config["course"], source_id=config["lesson"],
+        course__slug=config["course"], source_id=config["lesson"], published=True,
     ).first()
     if lesson is None:
         return failure("درس تنظیم‌شده در دسترس نیست.", 503)

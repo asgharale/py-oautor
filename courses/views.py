@@ -90,7 +90,7 @@ class LessonSummarySerializer(serializers.ModelSerializer):
         fields = ["source_id", "title", "topics", "translation_fa"]
 
     def get_translation_fa(self, lesson):
-        return persian.LESSONS.get(lesson.source_id)
+        return persian.lesson_labels(lesson)
 
 
 class LessonSerializer(LessonSummarySerializer):
@@ -100,13 +100,13 @@ class LessonSerializer(LessonSummarySerializer):
     speech_available = serializers.SerializerMethodField()
 
     class Meta(LessonSummarySerializer.Meta):
-        fields = LessonSummarySerializer.Meta.fields + ["problems", "progress", "ai_available", "speech_available"]
+        fields = LessonSummarySerializer.Meta.fields + ["problems", "progress", "ai_available", "speech_available", "introduction"]
 
     def get_ai_available(self, lesson):
         return ai.provider_ready()
 
     def get_speech_available(self, lesson):
-        return lesson.source_id in persian.LESSONS and tts.voice_path() is not None
+        return (lesson.source_id in persian.LESSONS or lesson.source_id.startswith("author-")) and tts.voice_path() is not None
 
     def get_progress(self, lesson):
         return lesson_progress(self.context["request"].user, lesson)
@@ -167,6 +167,7 @@ def problem_version(problem):
 class EnrolledLessons:
     def get_queryset(self):
         return Lesson.objects.filter(
+            published=True,
             course__slug=self.kwargs["course_slug"],
             course__enrollments__student=self.request.user,
         )
@@ -217,7 +218,7 @@ def resolve_step(request, course_slug, source_id, data):
         Enrollment.objects.select_for_update(), student=request.user, course__slug=course_slug,
     )
     lesson = get_object_or_404(
-        Lesson, course=enrollment.course, source_id=source_id,
+        Lesson, course=enrollment.course, source_id=source_id, published=True,
     )
     lesson = assigned_lesson(request.user, lesson)
     try:
@@ -356,8 +357,10 @@ def step_help(request, course_slug, source_id):
                 text=substitute(hint.get("text"), selected),
                 choices=[substitute(choice, selected) for choice in hint.get("choices") or []],
             )
-            if help_key["lesson"].source_id in persian.LESSONS:
+            if help_key["lesson"].source_id in persian.LESSONS or help_key["lesson"].source_id.startswith("author-"):
                 translated = persian.display_help(hint)
+                if translated is None and help_key["lesson"].source_id.startswith("author-"):
+                    translated = (item["title"], item["text"])
                 item["translation_fa"] = {
                     "choices": persian.TRANSLATIONS.get(hint_id, {}).get("choices")
                     or [persian.display_choice(choice) for choice in item["choices"]],
@@ -446,7 +449,7 @@ def tutor(request, course_slug, source_id):
             title, body = problem.get("title"), problem.get("body")
             prompt = step.get("stepTitle")
         context = {
-            "lesson": persian.LESSONS.get(lesson.source_id, {}).get("topics", lesson.topics)[:300],
+            "lesson": persian.lesson_labels(lesson)["topics"][:300],
             "problem": substitute(title, variables)[:300],
             "body": substitute(body, variables)[:1200],
             "step": substitute(prompt, variables)[:1200],
@@ -491,10 +494,10 @@ def lesson_speech(request, course_slug, source_id):
     data = submission.validated_data
     with transaction.atomic():
         lesson, step, seed, variables, scope = resolve_step(request, course_slug, source_id, data)
-        if lesson.source_id not in persian.LESSONS or tts.voice_path() is None:
+        if (lesson.source_id not in persian.LESSONS and not lesson.source_id.startswith("author-")) or tts.voice_path() is None:
             return Response({"detail": "Persian audio is unavailable."}, status=503)
         if data["part"] == "intro":
-            text = persian.INTRO[lesson.source_id]
+            text = lesson.introduction or persian.INTRO.get(lesson.source_id) or lesson.topics or lesson.title
         elif data["part"] == "prompt":
             problem = next(item for item in lesson.problems if item["id"] == scope["problem_id"])
             title, body = persian.display_problem(problem)
@@ -509,6 +512,8 @@ def lesson_speech(request, course_slug, source_id):
             if not progress or hint_id not in progress.opened or hint is None:
                 raise ValidationError({"hint_id": "Open the hint before listening."})
             translated = persian.display_help(hint)
+            if translated is None and lesson.source_id.startswith("author-"):
+                translated = (hint.get("title"), hint.get("text"))
             if translated is None:
                 return Response({"detail": "Persian audio is unavailable."}, status=503)
             selected = variables | choose_variables(hint.get("variabilization"), seed)

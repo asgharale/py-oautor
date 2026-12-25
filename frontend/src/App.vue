@@ -315,6 +315,7 @@ onMounted(initialize)
       <button :disabled="busy" @click="lesson = null">{{ t.allLessons }}</button>
       <p class="lesson-number">{{ languageText(lesson, 'title') }}</p>
       <h1 dir="auto">{{ languageText(lesson, 'topics') || languageText(lesson, 'title') }}</h1>
+      <p v-if="lesson.introduction" dir="auto">{{ lesson.introduction }}</p>
       <ReadAloud
         v-if="lesson.speech_available && firstProblem" :key="lesson.source_id"
         :label="t.listenIntro" :loading="t.loadingSpeech" :unavailable="t.speechUnavailable"

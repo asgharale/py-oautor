@@ -8,6 +8,7 @@ from django.http import HttpResponse
 from django.utils import timezone
 
 from .adaptive import lesson_progress
+from .admin_authoring import LessonAdmin
 from .models import Course, Enrollment, ExperimentAssignment, Lesson, LessonExperiment, TutorEvent
 
 
@@ -36,12 +37,7 @@ class CourseAdmin(admin.ModelAdmin):
     search_fields = ("title", "slug")
 
 
-@admin.register(Lesson)
-class LessonAdmin(admin.ModelAdmin):
-    list_display = ("title", "course", "position")
-    list_filter = ("course",)
-    search_fields = ("title", "source_id")
-    list_select_related = ("course",)
+admin.site.register(Lesson, LessonAdmin)
 
 
 @admin.register(Enrollment)

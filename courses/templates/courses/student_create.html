@@ -1,0 +1,5 @@
+{% extends "courses/staff_base.html" %}
+{% block workspace %}
+<nav><a href="{% url 'admin:index' %}">مدیریت آموزش</a></nav>
+<form method="post">{% csrf_token %}{{ form.as_div }}<input type="submit" value="ساخت حساب"></form>
+{% endblock %}

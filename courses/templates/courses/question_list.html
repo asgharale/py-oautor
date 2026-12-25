@@ -1,0 +1,41 @@
+{% extends "courses/staff_base.html" %}
+{% block workspace %}
+<nav>
+  <a href="{% url 'admin:courses_lesson_change' lesson.pk %}">تنظیمات درس</a>
+  {% if can_edit %}<a class="button" href="{% url 'admin:lesson_question_add' lesson.pk %}">افزودن تمرین</a>{% endif %}
+</nav>
+<h2>{{ lesson.title }}</h2>
+{% if not lesson.published %}<p>درس پیش‌نویس است و دانش‌آموزان آن را نمی‌بینند.</p>{% endif %}
+{% if can_edit %}
+<section>
+  <h2>ساخت پیش‌نویس با هوش مصنوعی</h2>
+  {% if ai_ready %}
+  <form method="post">{% csrf_token %}{{ generation.as_div }}<input type="submit" value="ساخت پیش‌نویس"></form>
+  {% else %}<p>ارائه‌دهندهٔ هوش مصنوعی تنظیم نشده است. افزودن تمرین به صورت دستی در دسترس است.</p>{% endif %}
+  <h3>پیش‌نویس‌های در انتظار بازبینی</h3>
+  <ul>
+    {% for draft in drafts %}
+    <li><a href="{% url 'admin:lesson_draft_review' lesson.pk draft.pk %}">{{ draft.content.title }}</a>
+      · <a href="{% url 'admin:lesson_draft_delete' lesson.pk draft.pk %}">حذف پیش‌نویس</a></li>
+    {% empty %}<li>پیش‌نویسی وجود ندارد.</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section>
+  <h2>تمرین‌های ذخیره‌شده</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>تمرین</th><th>گام‌ها</th>{% if can_edit %}<th>حذف</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for problem, name in rows %}
+    <tr>
+      <td>{{ name }}</td>
+      <td>{% for step in problem.steps %}
+        {% if can_edit %}<a href="{% url 'admin:lesson_question_edit' lesson.pk problem.id step.id %}">گام {{ forloop.counter }}</a>{% else %}{{ forloop.counter }}{% endif %}
+      {% endfor %}</td>
+      {% if can_edit %}<td><a href="{% url 'admin:lesson_question_delete' lesson.pk problem.id %}">حذف تمرین</a></td>{% endif %}
+    </tr>
+    {% empty %}<tr><td colspan="3">هنوز تمرینی در این درس وجود ندارد.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

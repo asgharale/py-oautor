@@ -1,0 +1,24 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+.staff-workspace { max-width: 76rem; color: var(--body-fg); }
+.staff-workspace section { margin-block: 1.5rem; }
+.staff-workspace nav { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1rem; }
+.staff-workspace form > div { margin-block: .75rem; }
+.staff-workspace label { display: block; font-weight: bold; margin-block-end: .25rem; }
+.staff-workspace input:not([type=submit]), .staff-workspace textarea, .staff-workspace select {
+  box-sizing: border-box; width: min(100%, 40rem); min-height: 2rem; font: inherit;
+}
+.staff-workspace .table-wrap { overflow-x: auto; }
+.staff-workspace table { width: 100%; }
+.staff-workspace tr th, .staff-workspace tr td { text-align: start; }
+.staff-workspace .stats { display: flex; flex-wrap: wrap; gap: .8rem; padding: 0; }
+.staff-workspace .stats li { list-style: none; background: var(--darkened-bg); padding: .7rem 1rem; border-radius: .5rem; }
+.staff-workspace .solution { white-space: pre-wrap; max-width: 65ch; background: var(--darkened-bg); padding: .8rem; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="staff-workspace" lang="fa" dir="rtl">
+  {% block workspace %}{% endblock %}
+</div>
+{% endblock %}

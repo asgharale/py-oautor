@@ -1,0 +1,5 @@
+{% extends "courses/staff_base.html" %}
+{% block workspace %}
+<p>«{{ item_title }}» حذف شود؟</p>
+<form method="post">{% csrf_token %}<input type="submit" value="تأیید حذف"> <a href="{{ question_url }}">انصراف</a></form>
+{% endblock %}

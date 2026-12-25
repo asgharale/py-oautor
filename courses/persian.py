@@ -135,7 +135,17 @@ FIGURE_HELP = {
 }
 
 
+def lesson_labels(lesson):
+    labels = LESSONS.get(lesson.source_id, {})
+    return {
+        "title": lesson.persian_title or labels.get("title", lesson.title),
+        "topics": lesson.persian_topics or labels.get("topics", lesson.topics),
+    }
+
+
 def display_help(hint):
+    if hint.get("edited_text"):
+        return hint.get("title", "راهنمایی"), hint["text"]
     if entry := TRANSLATIONS.get(hint["id"]):
         return entry["title"], entry["text"]
     hint_id, title, source = hint["id"], hint.get("title", ""), hint.get("text", "")
@@ -227,6 +237,8 @@ def display_help(hint):
 
 
 def display_problem(problem):
+    if problem.get("edited_text"):
+        return problem.get("title", ""), problem.get("body", "")
     if entry := TRANSLATIONS.get(problem["id"]):
         return entry["title"], entry["body"]
     match = re.fullmatch(PREFIX + r"(\d+)", problem["id"])
@@ -253,13 +265,19 @@ def display_problem(problem):
 
 def display_step(step):
     if entry := TRANSLATIONS.get(step["id"]):
-        return entry["title"], entry["choices"]
+        title = step.get("stepTitle", "") if step.get("edited_text") else entry["title"]
+        labels = (step.get("choices") or []) if step.get("edited_choices") else entry["choices"]
+        return title, labels
     match = re.fullmatch(PREFIX + r"(\d+)([a-z])", step["id"])
     title = step.get("stepTitle", "")
     labels = [display_choice(choice) for choice in step.get("choices") or []]
     if not match:
         return title, labels
     number, index = int(match[1]), ord(match[2]) - ord("a")
+    if number in WORDS and not step.get("edited_choices"):
+        labels = WORDS[number]
+    if step.get("edited_text"):
+        return title, labels
     if number in ROUND:
         place = ("صدگان", "هزارگان", "ده‌هزارگان")[index]
         title = f"عدد {ROUND[number].translate(DIGITS)} را تا نزدیک‌ترین {place} گرد کنید."
@@ -272,7 +290,7 @@ def display_step(step):
         left, right = (str(value).translate(DIGITS) for value in MULTIPLES[number])
         title = f"{left} و {right}"
     elif number in WORDS:
-        title, labels = title.translate(DIGITS), WORDS[number]
+        title = title.translate(DIGITS)
     elif number in TO_DIGITS:
         title = TO_DIGITS[number]
     return title, labels

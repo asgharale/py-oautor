@@ -1,0 +1,22 @@
+{% extends "courses/staff_base.html" %}
+{% block workspace %}
+<nav><a href="{% url 'admin:courses_lesson_changelist' %}">بازگشت به درس‌ها</a></nav>
+<p>درس‌ها و سؤال‌ها ابتدا به صورت پیش‌نویس ذخیره می‌شوند. هر درخواست حداکثر ۴ درس و در مجموع ۱۲ سؤال دارد.</p>
+{% if ai_ready %}
+<form method="post" id="lesson-batch">{% csrf_token %}{{ form.as_div }}
+  <p>مجموع سؤال‌ها <output for="id_lessons id_count" id="question-total" aria-live="polite"></output></p>
+  <input type="submit" value="ساخت پیش‌نویس">
+</form>
+<script>
+  const batch = document.getElementById('lesson-batch');
+  const total = document.getElementById('question-total');
+  function updateTotal() {
+    const count = batch.elements.lessons.valueAsNumber * batch.elements.count.valueAsNumber;
+    total.value = Number.isFinite(count) ? count.toLocaleString('fa-IR') : '—';
+    batch.elements.count.setCustomValidity(count > 12 ? 'مجموع سؤال‌ها حداکثر ۱۲ است.' : '');
+  }
+  batch.addEventListener('input', updateTotal);
+  updateTotal();
+</script>
+{% else %}<p>ارائه‌دهندهٔ هوش مصنوعی تنظیم نشده است.</p>{% endif %}
+{% endblock %}

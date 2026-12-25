@@ -1,0 +1,18 @@
+{% extends "courses/staff_base.html" %}
+{% block workspace %}
+{% if can_create %}<nav><a class="button" href="{% url 'staff_student_create' %}">ساخت حساب دانش‌آموز</a></nav>{% endif %}
+<form method="get"><label for="student-search">نام یا نام کاربری</label>
+  <input id="student-search" name="q" value="{{ query }}"> <input type="submit" value="جست‌وجو">
+</form>
+<ul>
+  {% for student in page %}
+  <li><a href="{% url 'student_report' student.pk %}">{{ student.get_full_name|default:student.username }}</a>
+    {% if student.get_full_name %}<bdi>{{ student.username }}</bdi>{% endif %}
+    {% if not student.is_active %} · غیرفعال{% endif %}</li>
+  {% empty %}<li>دانش‌آموزی پیدا نشد.</li>{% endfor %}
+</ul>
+<nav>
+{% if page.has_previous %}<a href="?q={{ query|urlencode }}&amp;page={{ page.previous_page_number }}">صفحهٔ قبل</a>{% endif %}
+{% if page.has_next %}<a href="?q={{ query|urlencode }}&amp;page={{ page.next_page_number }}">صفحهٔ بعد</a>{% endif %}
+</nav>
+{% endblock %}

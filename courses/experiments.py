@@ -26,6 +26,8 @@ def assigned_lesson(student, lesson):
         defaults={"treatment": bucket < experiment.treatment_percent},
     )
     selected = experiment.treatment if assignment.treatment else experiment.control
+    if not selected.published:
+        raise Http404
     if created:
         TutorEvent.objects.create(
             student=student, lesson=selected, kind=TutorEvent.Kind.ASSIGNMENT,

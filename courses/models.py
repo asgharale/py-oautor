@@ -39,6 +39,10 @@ class Lesson(models.Model):
     learning_objectives = models.JSONField(default=dict)
     skill_parameters = models.JSONField(default=dict, blank=True)
     problems = models.JSONField(default=list)
+    published = models.BooleanField("نمایش به دانش‌آموز", default=True)
+    introduction = models.TextField("مقدمهٔ درس", blank=True, max_length=700)
+    persian_title = models.CharField("عنوان فارسی", max_length=200, blank=True)
+    persian_topics = models.CharField("موضوع فارسی", max_length=200, blank=True)
 
     class Meta:
         verbose_name = "درس"
@@ -50,6 +54,12 @@ class Lesson(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class QuestionDraft(models.Model):
+    lesson = models.ForeignKey(Lesson, related_name="question_drafts", on_delete=models.CASCADE)
+    content = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
 
 
 class Attempt(models.Model):
@@ -118,6 +128,8 @@ class LessonExperiment(models.Model):
             | Q(treatment_id__in=[self.control_id, self.treatment_id])
         ).exists():
             raise ValidationError("یکی از درس‌ها در آزمایش فعال دیگری استفاده شده است.")
+        if self.enabled and not (self.control.published and self.treatment.published):
+            raise ValidationError("برای فعال کردن آزمایش، هر دو درس باید منتشر شده باشند.")
         if self.pk and self.assignments.exists() and LessonExperiment.objects.filter(pk=self.pk).exclude(
             control_id=self.control_id, treatment_id=self.treatment_id,
         ).exists():

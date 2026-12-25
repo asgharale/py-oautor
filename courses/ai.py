@@ -38,30 +38,34 @@ def provider_ready():
 
 
 def reply(context, history, message):
-    if not provider_ready():
-        raise ProviderUnavailable
     messages = [
         {"role": "system", "content": INSTRUCTIONS},
         {"role": "user", "content": "زمینهٔ مسئله:\n" + json.dumps(context, ensure_ascii=False)},
         *history,
         {"role": "user", "content": message},
     ]
+    return complete(messages, max_tokens=400, timeout=12)[:1600]
+
+
+def complete(messages, *, max_tokens, timeout):
+    if not provider_ready():
+        raise ProviderUnavailable
     request = Request(
         settings.PYOAUTOR_AI_BASE_URL.rstrip("/") + "/chat/completions",
         data=json.dumps({
             "model": settings.PYOAUTOR_AI_MODEL,
             "messages": messages,
-            "max_completion_tokens": 400,
+            "max_completion_tokens": max_tokens,
         }).encode("utf-8"),
         headers={"Authorization": f"Bearer {settings.PYOAUTOR_AI_KEY}", "Content-Type": "application/json"},
         method="POST",
     )
     try:
-        with build_opener(NoRedirect()).open(request, timeout=12) as response:
+        with build_opener(NoRedirect()).open(request, timeout=timeout) as response:
             data = json.loads(response.read(262144))
         content = data["choices"][0]["message"]["content"]
     except (URLError, OSError, ValueError, TypeError, KeyError, IndexError) as error:
         raise ProviderUnavailable from error
     if not isinstance(content, str) or not content.strip():
         raise ProviderUnavailable
-    return content.strip()[:1600]
+    return content.strip()

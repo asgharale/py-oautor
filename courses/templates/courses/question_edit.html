@@ -1,0 +1,15 @@
+{% extends "courses/staff_base.html" %}
+{% block workspace %}
+<nav><a href="{{ question_url }}">بازگشت به تمرین‌ها</a></nav>
+{% if draft %}
+<p>صورت سؤال، پاسخ و راهنمایی را قبل از انتشار بررسی کنید.</p>
+<details><summary>راه‌حل پیشنهادی برای معلم</summary><p class="solution" dir="auto">{{ draft.content.explanation }}</p></details>
+{% endif %}
+<form method="post">
+  {% csrf_token %}{{ form.as_div }}
+  {% if draft %}
+  <input type="submit" name="save_draft" value="ذخیرهٔ پیش‌نویس">
+  <input type="submit" name="publish" value="تأیید و افزودن به درس">
+  {% else %}<input type="submit" value="ذخیرهٔ تمرین">{% endif %}
+</form>
+{% endblock %}

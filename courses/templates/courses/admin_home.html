@@ -1,5 +1,11 @@
 {% extends "admin/index.html" %}
 {% block content %}
+{% if perms.auth.view_user and perms.courses.view_attempt and perms.courses.view_enrollment %}
+<p><a class="button" href="{% url 'staff_students' %}">دانش‌آموزان و تحلیل عملکرد</a></p>
+{% endif %}
+{% if perms.auth.add_user and perms.courses.add_enrollment %}
+<p><a class="button" href="{% url 'staff_student_create' %}">ساخت حساب دانش‌آموز</a></p>
+{% endif %}
 {% if perms.courses.view_attempt and perms.courses.view_tutorevent and perms.courses.view_enrollment and perms.courses.view_course %}
 <p style="margin:0 0 24px"><a class="button" href="{% url 'dashboard' %}">گزارش یادگیری و نمودارها</a></p>
 {% endif %}
