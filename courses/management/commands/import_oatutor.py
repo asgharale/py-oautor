@@ -5,6 +5,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from courses import persian
+from courses.chapter_two_errata import HINT_ANSWERS, HINT_TEXT_REPLACEMENTS
 from courses.models import Course, Lesson
 from courses.place_value_erratum import LESSON_ID, correct_place_value
 
@@ -34,11 +35,24 @@ def prepare_chapter_step(problem, step):
         # Two options in the pool differ only by a full stop.
         step["choices"] = [c.replace("$$8$$ lb. $$13$$ oz", "$$8$$ lb. $$12$$ oz")
                            if c == "$$8$$ lb. $$13$$ oz" else c for c in step["choices"]]
+    elif key == "ab1ad7fGenStr25l":
+        # The worked solution combines 15 and -8 to obtain 7.
+        step["stepTitle"] = step["stepTitle"].replace("+8", "-8")
 
     hints = step.get("hints", {}).get("DefaultPathway", [])
     for hint in hints:
+        hint_id = hint["id"]
+        if hint_id in HINT_ANSWERS:
+            hint["hintAnswer"] = [HINT_ANSWERS[hint_id]]
+        if hint_id in HINT_TEXT_REPLACEMENTS:
+            before, after = HINT_TEXT_REPLACEMENTS[hint_id]
+            hint["text"] = hint["text"].replace(before, after)
         if hint["id"] == "ac3d94dProperties28a-h2":
             hint["hintAnswer"] = ["$$4x-32-x+3$$"]
+        elif hint["id"] == "ab1ad7fGenStr25l-h2":
+            hint["text"] = "Combine the constant terms on the left side."
+        elif hint["id"] == "ab1ad7fGenStr25l-h8":
+            hint["text"] = hint["text"].replace("+8", "-8")
     for item in [problem, step, *hints]:
         translation = persian.TRANSLATIONS.get(item["id"])
         if not translation:

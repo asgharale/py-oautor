@@ -67,15 +67,18 @@ def spoken_text(text):
     variables = {
         "x": "ایکس", "y": "وای", "z": "زِد", "a": "اِی", "b": "بی", "p": "پی",
         "c": "سی", "d": "دی", "m": "اِم", "n": "اِن", "q": "کیو", "r": "آر",
-        "u": "یو", "C": "سی", "F": "اِف",
+        "u": "یو", "C": "سی", "F": "اِف", "e": "ای", "f": "اِف", "g": "جی",
+        "h": "اِچ", "i": "آی", "j": "جِی", "k": "کِی", "l": "اِل", "o": "اُ",
+        "s": "اِس", "t": "تی", "v": "وی", "w": "دابلیو",
     }
-    text = re.sub(r"(?<=[0-9xyzabpcdmnqru)])\s*(?=[xyzabpcdmnqru(])", " ضرب در ", text)
-    text = re.sub(r"\b[xyzabpcdmnqruCF]\b", lambda m: variables[m[0]], text)
+    text = re.sub(r"\\operatorname\{([^{}]+)\}", r"\1", text)
+    text = text.replace(r"\times", "×").replace(r"\cdot", "×").replace(r"\div", "÷")
+    text = re.sub(r"(?<=[0-9a-z)])\s*(?=[a-z(])", " ضرب در ", text)
+    text = re.sub(r"\b[a-zCF]\b", lambda m: variables.get(m[0], m[0]), text)
     text = text.replace("(", " پرانتز باز ").replace(")", " پرانتز بسته ")
     text = re.sub(r"\^(?:\{(\d+)\}|(\d+))", r" به توان \1\2 ", text)
     for symbol, spoken in {
-        r"\times": " ضرب در ", r"\cdot": " ضرب در ", "×": " ضرب در ",
-        r"\div": " تقسیم بر ", "÷": " تقسیم بر ", "/": " تقسیم بر ",
+        "×": " ضرب در ", "÷": " تقسیم بر ", "/": " تقسیم بر ",
         "+": " به علاوه ", "−": " منهای ", "-": " منهای ", "=": " مساوی است با ",
         "^": " به توان ", "%": " درصد ", "٪": " درصد ",
     }.items():

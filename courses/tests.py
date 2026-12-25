@@ -289,6 +289,8 @@ class StudentSessionTests(TestCase):
         self.assertFalse(grade_answer("x^99999", ["x"], "arithmetic"))
         self.assertFalse(grade_answer("۳x + ۶", ["3(x+2)"], "string"))
         self.assertFalse(grade_answer("۳x + ۶", ["3(x+2)"], "arithmetic", symbolic=False))
+        self.assertTrue(grade_answer("۲x + ۶ = ۱۰", ["2(x+3)=10"], "arithmetic"))
+        self.assertFalse(grade_answer("x = ۲", ["2(x+3)=10"], "arithmetic"))
         self.assertTrue(grade_answer("23,700", ["$$23700$$"], "arithmetic"))
         self.assertTrue(grade_answer("۲۳٬۷۰۰", ["$$23700$$"], "arithmetic"))
         self.assertTrue(grade_answer("٠٫٥", ["0.5"], "arithmetic"))

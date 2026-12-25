@@ -80,6 +80,15 @@ def polynomial(text):
 
 
 def equivalent_polynomial(left, right):
+    if "=" in left or "=" in right:
+        # A scaffold can require a particular intermediate equation. Compare
+        # each side separately so a later equation with the same solution fails.
+        if left.count("=") != 1 or right.count("=") != 1:
+            return False
+        try:
+            return all(polynomial(a) == polynomial(b) for a, b in zip(left.split("="), right.split("=")))
+        except (ValueError, SyntaxError, ArithmeticError):
+            return False
     # Keep authored numeric tolerances and require a symbolic answer key.
     if not re.search(r"[a-z]", re.sub(r"\\[a-z]+", "", right)):
         return False

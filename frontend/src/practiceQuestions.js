@@ -80,6 +80,32 @@ export const practiceBatches = [
       [[17], ['یک مایل چند فوت است؟', '۵۲۸۰', '۱۷۶۰', '۱۷۶۰ تعداد یارد در یک مایل است و هر یارد سه فوت دارد.'], ['How many feet are in one mile?', '5280', '1760', 'A mile has 1760 yards, with three feet in each yard.']],
     ],
   },
+  {
+    a6014eaSubAdd: [
+      [[1,2,3,4], ['آیا ۳ جواب معادلهٔ x + ۲ = ۵ است؟', 'بله', 'خیر', 'به جای x عدد ۳ بگذارید و دو طرف را مقایسه کنید.'], ['Does 3 solve x + 2 = 5?', 'Yes', 'No', 'Substitute 3 for x and compare the sides.']],
+      [[5,6,7,17,18,19,20,21,22,23,24,25,26,27], ['در معادلهٔ x + ۲ = ۷، برای تنها گذاشتن x چه کنیم؟', 'از دو طرف ۲ کم کنیم.', 'به دو طرف ۲ اضافه کنیم.', 'تفریق ۲، اثر جمع ۲ را از بین می‌برد.'], ['In x + 2 = 7, how do you isolate x?', 'Subtract 2 from both sides.', 'Add 2 to both sides.', 'Subtraction undoes addition.']],
+      [[8,9,10,11,12,13,14,15,16], ['در معادلهٔ x − ۲ = ۴، برای تنها گذاشتن x چه کنیم؟', 'به دو طرف ۲ اضافه کنیم.', 'از دو طرف ۲ کم کنیم.', 'جمع ۲، اثر تفریق ۲ را از بین می‌برد.'], ['In x − 2 = 4, how do you isolate x?', 'Add 2 to both sides.', 'Subtract 2 from both sides.', 'Addition undoes subtraction.']],
+      [[28,29,30,31,32,33], ['عبارت «سه واحد کمتر از x» چگونه نوشته می‌شود؟', 'x − ۳', '۳ − x', 'از مقدار x سه واحد کم کنید.'], ['How do you write “three less than x”?', 'x − 3', '3 − x', 'Start with x and subtract three.']],
+    ],
+    a870b02DivMul: [
+      [[1,2,3,7,8,9,16,17,18,19,20,21,22], ['اگر ۳x = ۱۲ باشد، x چند است؟', '۴', '۹', 'هر دو طرف را بر ضریب x تقسیم کنید.'], ['If 3x = 12, what is x?', '4', '9', 'Divide both sides by the coefficient of x.']],
+      [[4,5,6,26,27,28,29,30,31], ['اگر x تقسیم بر ۲ برابر ۶ باشد، x چند است؟', '۱۲', '۳', 'با ضرب هر دو طرف در ۲، تقسیم را خنثی کنید.'], ['If x divided by 2 is 6, what is x?', '12', '3', 'Multiply both sides by 2 to undo division.']],
+      [[10,11,12,13,14,15,32,33,34], ['برای خنثی کردن ضرب در ۲/۳، در چه عددی ضرب می‌کنیم؟', '۳/۲', '۲/۳', 'حاصل ضرب یک کسر در وارونش ۱ است.'], ['What undoes multiplying by 2/3?', 'Multiply by 3/2', 'Multiply by 2/3', 'A fraction times its reciprocal is 1.']],
+      [[23,24,25], ['«حاصل ضرب ۴ در y برابر ۲۰ است» چگونه نوشته می‌شود؟', '۴y = ۲۰', 'y + ۴ = ۲۰', 'حاصل ضرب یعنی ۴ را در y ضرب کنید.'], ['How do you write “the product of 4 and y is 20”?', '4y = 20', 'y + 4 = 20', 'Product means multiply.']],
+      [[35,36,37], ['چگونه x را در x + یک‌دوم = یک تنها می‌گذاریم؟', 'از دو طرف یک‌دوم کم می‌کنیم.', 'هر دو طرف را در ۲ ضرب می‌کنیم.', 'برای برداشتن جملهٔ جمع‌شده، آن را از دو طرف کم کنید.'], ['How do you isolate x when x plus one-half equals one?', 'Subtract one-half from both sides.', 'Multiply both sides by 2.', 'Subtract the term that was added to x.']],
+      [[38,39,40], ['قیمت ۳ بطری ۱۲ واحد است. قیمت یک بطری چقدر است؟', '۴', '۹', 'قیمت کل را بر تعداد بطری‌ها تقسیم کنید.'], ['Three bottles cost 12. How much does one cost?', '4', '9', 'Divide the total cost by the number of bottles.']],
+    ],
+    a9c142dVarCon: [
+      [[1,2,3,4,5,6,7], ['در ۲x + ۳ = ۹، برای برداشتن ۳ چه کنیم؟', 'از هر دو طرف ۳ کم کنیم.', 'از طرف چپ ۳ کم کنیم.', 'برای حفظ تساوی، عمل را در هر دو طرف انجام دهید.'], ['In 2x + 3 = 9, how do you remove 3?', 'Subtract 3 from both sides.', 'Subtract 3 from the left side.', 'Apply the operation to both sides.']],
+      [[8,9,10,11,12,13,14,15,16,17], ['در ۳x = x + ۴، چطور x را از طرف راست حذف می‌کنیم؟', 'از دو طرف x کم کنیم.', 'به دو طرف x اضافه کنیم.', 'تفریق x از طرف راست، جملهٔ x را حذف می‌کند.'], ['In 3x = x + 4, how do you remove x from the right?', 'Subtract x from both sides.', 'Add x to both sides.', 'Subtract x from each side.']],
+      [[18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33], ['اگر از دو طرف ۴x + ۱ = ۲x + ۵، مقدار ۲x کم کنیم، چه می‌شود؟', '۲x + ۱ = ۵', '۴x + ۱ = ۵', 'از ضریب x سمت چپ هم ۲ کم کنید.'], ['What remains after subtracting 2x from both sides of 4x + 1 = 2x + 5?', '2x + 1 = 5', '4x + 1 = 5', 'Subtract 2 from the coefficient on the left as well.']],
+    ],
+    ab1ad7fGenStr: [
+      [[1,2,3,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25], ['۲(x + ۳) را باز کنید.', '۲x + ۶', '۲x + ۳', 'عدد ۲ را در هر جملهٔ داخل پرانتز ضرب کنید.'], ['Expand 2(x + 3).', '2x + 6', '2x + 3', 'Multiply each term inside by 2.']],
+      [[4,5,6], ['عبارت −(x + ۳) را بدون پرانتز بنویسید.', '−x − ۳', '−x + ۳', 'علامت منفی بیرون پرانتز، علامت هر دو جمله را عوض می‌کند.'], ['Rewrite −(x + 3) without parentheses.', '−x − 3', '−x + 3', 'The minus sign changes the sign of both terms.']],
+      [[26,27,28], ['معادلهٔ x + ۲ = ۲ + x برای چند مقدار x برقرار است؟', 'برای همهٔ مقدارها', 'فقط برای یک مقدار', 'طرفین با جابه‌جایی جمله‌ها یکسان‌اند.'], ['For how many values of x is x + 2 = 2 + x true?', 'All values', 'Only one value', 'Swapping the terms makes both sides identical.']],
+    ],
+  },
 ]
 
 export function easierQuestion(problemId) {

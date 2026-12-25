@@ -16,6 +16,10 @@ REAL_NUMBERS = "18WoUnXv-sWJg-uBf30vAPT6"
 PROPERTIES = "1p2KB2qL-6C8L-C2Wa7vlKRR"
 MEASUREMENT = "1XTZ1dsX-ho0Z-eeXIxkRnTO"
 LESSONS = {
+    "6jPCR6HX-7RuW-YGHxAzCYho": {"title": "درس ۲٫۱", "topics": "حل معادله با جمع و تفریق دو طرف"},
+    "1s7ctXbB-uX8a-sDviinLAZR": {"title": "درس ۲٫۲", "topics": "حل معادله با ضرب و تقسیم دو طرف"},
+    "0roMaen1-dCkD-WT1x97oJZy": {"title": "درس ۲٫۳", "topics": "معادله با متغیر و عدد ثابت در دو طرف"},
+    "2CMAzg8P-w62Z-aW0CCTJBfy": {"title": "درس ۲٫۴", "topics": "روش کلی حل معادلهٔ خطی"},
     LESSON: {"title": "درس ۱٫۱", "topics": "آشنایی با اعداد طبیعی"},
     ALGEBRA: {"title": "درس ۱٫۲", "topics": "زبان جبر"},
     INTEGER_SUMS: {"title": "درس ۱٫۳", "topics": "جمع و تفریق اعداد صحیح"},
@@ -28,6 +32,10 @@ LESSONS = {
     MEASUREMENT: {"title": "درس ۱٫۱۰", "topics": "دستگاه‌های اندازه‌گیری"},
 }
 INTRO = {
+    "6jPCR6HX-7RuW-YGHxAzCYho": "با افزودن یا کم‌کردن مقدار یکسان از هر دو طرف، معادله را حل می‌کنیم و جواب را با جایگذاری بررسی می‌کنیم.",
+    "1s7ctXbB-uX8a-sDviinLAZR": "از ضرب و تقسیم دو طرف برای تنها گذاشتن متغیر استفاده می‌کنیم و مسئله‌های ساده را به معادله تبدیل می‌کنیم.",
+    "0roMaen1-dCkD-WT1x97oJZy": "جمله‌های متغیر را در یک طرف و عددهای ثابت را در طرف دیگر جمع می‌کنیم.",
+    "2CMAzg8P-w62Z-aW0CCTJBfy": "پرانتزها را باز می‌کنیم، جمله‌های هم‌نوع را ساده می‌کنیم و معادله را به صورت شرطی، همانی یا تناقض تشخیص می‌دهیم.",
     INTEGER_SUMS: "در این درس با محور اعداد، قرینه و قدر مطلق آشنا می‌شویم و جمع و تفریق اعداد صحیح را تمرین می‌کنیم.",
     INTEGER_PRODUCTS: "علامت حاصل ضرب و تقسیم اعداد صحیح را مشخص می‌کنیم و عبارت‌های چندمرحله‌ای را حل می‌کنیم.",
     FRACTIONS: "صورت و مخرج کسر را بررسی می‌کنیم و ساده‌سازی، ضرب و تقسیم کسرها را یاد می‌گیریم.",
@@ -41,6 +49,7 @@ INTRO = {
 }
 TRANSLATIONS = json.loads(Path(__file__).with_name("lesson_fa.json").read_text(encoding="utf-8"))
 TRANSLATIONS.update(json.loads(Path(__file__).with_name("chapter_one_fa.json").read_text(encoding="utf-8")))
+TRANSLATIONS.update(json.loads(Path(__file__).with_name("chapter_two_fa.json").read_text(encoding="utf-8")))
 PREFIX = "a53b893whole"
 DIGITS = str.maketrans("0123456789,", "۰۱۲۳۴۵۶۷۸۹٬")
 CHOICES = {
