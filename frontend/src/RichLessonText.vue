@@ -16,7 +16,10 @@ const markdown = new MarkdownIt({ html: false })
 const html = computed(() => {
   const content = props.text.replaceAll(/##([\w.-]+\.(?:png|jpe?g|gif|webp|svg))##/gi, (_, filename) => {
     const problemId = encodeURIComponent(props.problemId)
-    return `![Problem figure](/static/images/figures/oatutor/${problemId}/${encodeURIComponent(filename)})`
+    const base = /^(a9ae528add|a453be6realnumbers)\d+$/.test(props.problemId)
+      ? '/assets/oatutor' : '/static/images/figures/oatutor'
+    const label = document.documentElement.lang === 'fa' ? 'شکل تمرین' : 'Problem figure'
+    return `![${label}](${base}/${problemId}/${encodeURIComponent(filename)})`
   })
   return DOMPurify.sanitize(markdown.render(content))
 })

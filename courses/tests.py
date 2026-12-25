@@ -279,6 +279,8 @@ class StudentSessionTests(TestCase):
         self.assertEqual(synthesize.call_args.args[0], "رقم صدگان عدد را پیدا کنید.")
 
     def test_arithmetic_and_original_variant_reference_values(self):
+        self.assertTrue(grade_answer("(x+۲)/۳", [r"$$\frac{x+2}{3}$$"], "arithmetic"))
+        self.assertFalse(grade_answer("x+۲/۳", [r"$$\frac{x+2}{3}$$"], "arithmetic"))
         self.assertTrue(grade_answer("23,700", ["$$23700$$"], "arithmetic"))
         self.assertTrue(grade_answer("۲۳٬۷۰۰", ["$$23700$$"], "arithmetic"))
         self.assertTrue(grade_answer("٠٫٥", ["0.5"], "arithmetic"))

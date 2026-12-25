@@ -16,6 +16,40 @@ def read_json(path):
         raise CommandError(f"Cannot read {path}: {error}") from error
 
 
+def prepare_chapter_step(problem, step):
+    """Keep the original identifiers while resolving known source errata."""
+    key = step["id"]
+    if key == "a4d2b33use16a":
+        step["stepAnswer"] = [step["stepAnswer"][0].replace("$$8^2$$", "$$8x^2$$")]
+    elif key == "ad4e7e2decimals6a":
+        step["stepAnswer"] = ["negative two and $$five-hundred-thirty-one$$ ten thousandth"]
+    elif key == "ac3d94dProperties15a":
+        # The worked solution distributes a minus sign across the second group.
+        step["stepTitle"] = "$$6(7y+8)-(30y-15)$$"
+    elif key == "ac3d94dProperties12a":
+        step["stepTitle"] = r"$$15\times\frac{3}{5}(4d+10)$$"
+    elif key == "a453be6realnumbers30a":
+        step["stepTitle"] = "-7.31_-7.3"
+    elif key == "a1a1ee1measure20a":
+        # Two options in the pool differ only by a full stop.
+        step["choices"] = [c.replace("$$8$$ lb. $$13$$ oz", "$$8$$ lb. $$12$$ oz")
+                           if c == "$$8$$ lb. $$13$$ oz" else c for c in step["choices"]]
+
+    hints = step.get("hints", {}).get("DefaultPathway", [])
+    for hint in hints:
+        if hint["id"] == "ac3d94dProperties28a-h2":
+            hint["hintAnswer"] = ["$$4x-32-x+3$$"]
+    for item in [problem, step, *hints]:
+        translation = persian.TRANSLATIONS.get(item["id"])
+        if not translation:
+            raise CommandError(f"Missing Persian translation for {item['id']}")
+        choices = item.get("choices") or []
+        if choices and not set(choices).intersection(item.get("stepAnswer") or item.get("hintAnswer") or []):
+            raise CommandError(f"Unknown answer for {item['id']}")
+        if "choices" in translation and len(translation["choices"]) != len(choices):
+            raise CommandError(f"Check translated choices for {item['id']}")
+
+
 class Command(BaseCommand):
     help = "Import an OATutor course from a checkout and its generated problem pool."
 
@@ -53,20 +87,8 @@ class Command(BaseCommand):
             if source_id == LESSON_ID:
                 correct_place_value(problem)
             for step in problem.get("steps", []):
-                if source_id in (persian.ALGEBRA, persian.DECIMALS):
-                    # The upstream keys omit x in 8x² and the minus sign in -2.0531.
-                    if step["id"] == "a4d2b33use16a":
-                        step["stepAnswer"] = [step["stepAnswer"][0].replace("$$8^2$$", "$$8x^2$$")]
-                    if step["id"] == "ad4e7e2decimals6a":
-                        step["stepAnswer"] = ["negative two and $$five-hundred-thirty-one$$ ten thousandth"]
-                    if step.get("choices") and step["stepAnswer"][0] not in step["choices"]:
-                        raise CommandError(f"Unknown answer for {step['id']}")
-                    items = [problem, step, *step.get("hints", {}).get("DefaultPathway", [])]
-                    for item in items:
-                        if item["id"] not in persian.TRANSLATIONS:
-                            raise CommandError(f"Missing Persian translation for {item['id']}")
-                    if len(persian.display_step(step)[1]) != len(step.get("choices") or []):
-                        raise CommandError(f"Check translated choices for {step['id']}")
+                if source_id in persian.LESSONS and source_id != LESSON_ID:
+                    prepare_chapter_step(problem, step)
                 step["knowledgeComponents"] = skills.get(step["id"], [])
             by_lesson[source_id].append(problem)
         if not any(by_lesson.values()):

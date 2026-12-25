@@ -8,17 +8,39 @@ from pathlib import Path
 LESSON = "2WuEiR1X-8H3f-DqjgOgrf33"
 ALGEBRA = "17CoNZBN-iKJD-YpdZ9bs8xo"
 DECIMALS = "2Xyy7QpH-lOvA-py5OcezvGU"
+INTEGER_SUMS = "6siD7ik3-0lAc-rwdanLYlXa"
+INTEGER_PRODUCTS = "2GoS6HmE-dEVW-1vxKBbwCK9"
+FRACTIONS = "1H29tWbh-5NKz-yBTpVu0TnO"
+FRACTION_SUMS = "477PXYL8-p1dP-Hcos0AA2IN"
+REAL_NUMBERS = "18WoUnXv-sWJg-uBf30vAPT6"
+PROPERTIES = "1p2KB2qL-6C8L-C2Wa7vlKRR"
+MEASUREMENT = "1XTZ1dsX-ho0Z-eeXIxkRnTO"
 LESSONS = {
     LESSON: {"title": "درس ۱٫۱", "topics": "آشنایی با اعداد طبیعی"},
     ALGEBRA: {"title": "درس ۱٫۲", "topics": "زبان جبر"},
+    INTEGER_SUMS: {"title": "درس ۱٫۳", "topics": "جمع و تفریق اعداد صحیح"},
+    INTEGER_PRODUCTS: {"title": "درس ۱٫۴", "topics": "ضرب و تقسیم اعداد صحیح"},
+    FRACTIONS: {"title": "درس ۱٫۵", "topics": "درک و ساده‌سازی کسرها"},
+    FRACTION_SUMS: {"title": "درس ۱٫۶", "topics": "جمع و تفریق کسرها"},
     DECIMALS: {"title": "درس ۱٫۷", "topics": "اعداد اعشاری"},
+    REAL_NUMBERS: {"title": "درس ۱٫۸", "topics": "اعداد حقیقی"},
+    PROPERTIES: {"title": "درس ۱٫۹", "topics": "ویژگی‌های اعداد حقیقی"},
+    MEASUREMENT: {"title": "درس ۱٫۱۰", "topics": "دستگاه‌های اندازه‌گیری"},
 }
 INTRO = {
+    INTEGER_SUMS: "در این درس با محور اعداد، قرینه و قدر مطلق آشنا می‌شویم و جمع و تفریق اعداد صحیح را تمرین می‌کنیم.",
+    INTEGER_PRODUCTS: "علامت حاصل ضرب و تقسیم اعداد صحیح را مشخص می‌کنیم و عبارت‌های چندمرحله‌ای را حل می‌کنیم.",
+    FRACTIONS: "صورت و مخرج کسر را بررسی می‌کنیم و ساده‌سازی، ضرب و تقسیم کسرها را یاد می‌گیریم.",
+    FRACTION_SUMS: "در این درس با یافتن مخرج مشترک، جمع و تفریق کسرها را تمرین می‌کنیم.",
+    REAL_NUMBERS: "در این درس جذر، اعداد گویا و گنگ و مقایسهٔ اعداد حقیقی را بررسی می‌کنیم.",
+    PROPERTIES: "در این درس از خاصیت جابه‌جایی، شرکت‌پذیری و توزیع‌پذیری برای ساده کردن عبارت‌ها استفاده می‌کنیم.",
+    MEASUREMENT: "در این درس واحدهای طول، زمان، جرم، حجم و دما را به یکدیگر تبدیل می‌کنیم.",
     LESSON: "در درس آشنایی با اعداد طبیعی، ارزش مکانی رقم‌ها، گرد کردن، بخش‌پذیری، تجزیه به عامل‌های اول و کوچک‌ترین مضرب مشترک را تمرین می‌کنیم.",
     ALGEBRA: "در درس زبان جبر، جایگذاری متغیرها، تشخیص ضریب و جمله‌های متشابه، ترتیب عملیات و تفاوت عبارت و معادله را تمرین می‌کنیم.",
     DECIMALS: "در این درس خواندن و نوشتن اعداد اعشاری، گرد کردن، جمع و ضرب، و تبدیل درصد به عدد اعشاری و برعکس را تمرین می‌کنیم.",
 }
 TRANSLATIONS = json.loads(Path(__file__).with_name("lesson_fa.json").read_text(encoding="utf-8"))
+TRANSLATIONS.update(json.loads(Path(__file__).with_name("chapter_one_fa.json").read_text(encoding="utf-8")))
 PREFIX = "a53b893whole"
 DIGITS = str.maketrans("0123456789,", "۰۱۲۳۴۵۶۷۸۹٬")
 CHOICES = {

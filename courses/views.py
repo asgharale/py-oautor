@@ -352,7 +352,8 @@ def step_help(request, course_slug, source_id):
             if help_key["lesson"].source_id in persian.LESSONS:
                 translated = persian.display_help(hint)
                 item["translation_fa"] = {
-                    "choices": [persian.display_choice(choice) for choice in item["choices"]],
+                    "choices": persian.TRANSLATIONS.get(hint_id, {}).get("choices")
+                    or [persian.display_choice(choice) for choice in item["choices"]],
                 }
                 if translated is not None:
                     item["translation_fa"].update(title=translated[0], text=translated[1])

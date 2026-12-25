@@ -46,17 +46,32 @@ def spoken_text(text):
     for written, spoken in MATH_READINGS.items():
         text = re.sub(rf"\b{written}\b", spoken, text)
     text = re.sub(r"\\(?:left|right)\b", "", text)
+    text = re.sub(r"\{(\([^{}]+\))\}(?=\^)", r"\1", text)
+    text = re.sub(r"\\quad\s*\?\s*\\quad", " جای خالی ", text)
+    text = re.sub(r"\|([^|]+)\|", r" قدر مطلقِ \1، ", text)
+    text = re.sub(r"(?<=\d)\\frac", r" ضرب در \\frac", text)
+    # Read inner fractions first, keeping the outer numerator and denominator distinct.
+    while True:
+        text, changes = re.subn(
+            r"\\(?:d?frac)\{([^{}]+)\}\{([^{}]+)\}",
+            r" کسرِ \1 روی \2، ", text,
+        )
+        if not changes:
+            break
+    text = re.sub(r"\\sqrt\{([^{}]+)\}", r" جذرِ \1 ", text)
     for symbol, phrase in {
         r"\leq": "کوچک‌تر یا مساوی", r"\geq": "بزرگ‌تر یا مساوی",
         r"\neq": "نامساوی با", ">": "بزرگ‌تر از", "<": "کوچک‌تر از",
     }.items():
         text = text.replace(symbol, f" {phrase} ")
-    text = re.sub(r"(?<=\d)(?=[xyzabp(])", " ضرب در ", text)
-    variables = {"x": "ایکس", "y": "وای", "z": "زِد", "a": "اِی", "b": "بی", "p": "پی"}
-    text = re.sub(r"\b[xyzabp]\b", lambda m: variables[m[0]], text)
+    variables = {
+        "x": "ایکس", "y": "وای", "z": "زِد", "a": "اِی", "b": "بی", "p": "پی",
+        "c": "سی", "d": "دی", "m": "اِم", "n": "اِن", "q": "کیو", "r": "آر",
+        "u": "یو", "C": "سی", "F": "اِف",
+    }
+    text = re.sub(r"(?<=[0-9xyzabpcdmnqru)])\s*(?=[xyzabpcdmnqru(])", " ضرب در ", text)
+    text = re.sub(r"\b[xyzabpcdmnqruCF]\b", lambda m: variables[m[0]], text)
     text = text.replace("(", " پرانتز باز ").replace(")", " پرانتز بسته ")
-    text = re.sub(r"\\(?:d?frac)\{([^{}]+)\}\{([^{}]+)\}", r"\1 تقسیم بر \2", text)
-    text = re.sub(r"\\sqrt\{([^{}]+)\}", r"جذر \1", text)
     text = re.sub(r"\^(?:\{(\d+)\}|(\d+))", r" به توان \1\2 ", text)
     for symbol, spoken in {
         r"\times": " ضرب در ", r"\cdot": " ضرب در ", "×": " ضرب در ",

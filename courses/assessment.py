@@ -104,6 +104,19 @@ def numeric_expression(text):
     return evaluate(ast.parse(text, mode="eval").body)
 
 
+def keyboard_fraction(answer):
+    """Render a simple algebraic fraction with explicit grouping for text inputs."""
+    match = re.fullmatch(r"\\(?:d?frac)\{([^{}]+)\}\{([^{}]+)\}", normalize(answer))
+    if not match:
+        return None
+    top, bottom = match.groups()
+    if "+" in top or "-" in top[1:]:
+        top = f"({top})"
+    if not re.fullmatch(r"\d+|[a-z]", bottom):
+        bottom = f"({bottom})"
+    return f"{top}/{bottom}"
+
+
 def grade_answer(attempt, answers, answer_type, precision=5):
     normalized = normalize(attempt)
     if not normalized:
@@ -112,6 +125,8 @@ def grade_answer(attempt, answers, answer_type, precision=5):
         return True
     if answer_type == "string":
         return False
+    if "/" in normalized and any(normalized == keyboard_fraction(answer) for answer in answers):
+        return True
     try:
         submitted = numeric_expression(attempt)
     except (ValueError, SyntaxError, ArithmeticError):
