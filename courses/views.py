@@ -89,9 +89,7 @@ class LessonSummarySerializer(serializers.ModelSerializer):
         fields = ["source_id", "title", "topics", "translation_fa"]
 
     def get_translation_fa(self, lesson):
-        if lesson.source_id == persian.LESSON:
-            return {"title": "درس ۱٫۱", "topics": "آشنایی با اعداد طبیعی"}
-        return None
+        return persian.LESSONS.get(lesson.source_id)
 
 
 class LessonSerializer(LessonSummarySerializer):
@@ -107,7 +105,7 @@ class LessonSerializer(LessonSummarySerializer):
         return ai.provider_ready()
 
     def get_speech_available(self, lesson):
-        return lesson.source_id == persian.LESSON and tts.voice_path() is not None
+        return lesson.source_id in persian.LESSONS and tts.voice_path() is not None
 
     def get_progress(self, lesson):
         return lesson_progress(self.context["request"].user, lesson)
@@ -131,7 +129,7 @@ class LessonSerializer(LessonSummarySerializer):
                     "gradable": bool(step.get("stepAnswer")),
                     "has_help": bool((step.get("hints") or {}).get("DefaultPathway")),
                 })
-                if lesson.source_id == persian.LESSON:
+                if lesson.source_id in persian.LESSONS:
                     title, choices = persian.display_step(step)
                     steps[-1]["translation_fa"] = {
                         "title": substitute(title, step_variables),
@@ -153,7 +151,7 @@ class LessonSerializer(LessonSummarySerializer):
                 ),
                 "steps": steps,
             })
-            if lesson.source_id == persian.LESSON:
+            if lesson.source_id in persian.LESSONS:
                 title, body = persian.display_problem(problem)
                 problems[-1]["translation_fa"] = {
                     "title": substitute(title, variables), "body": substitute(body, variables),
@@ -351,7 +349,7 @@ def step_help(request, course_slug, source_id):
                 text=substitute(hint.get("text"), selected),
                 choices=[substitute(choice, selected) for choice in hint.get("choices") or []],
             )
-            if help_key["lesson"].source_id == persian.LESSON:
+            if help_key["lesson"].source_id in persian.LESSONS:
                 translated = persian.display_help(hint)
                 item["translation_fa"] = {
                     "choices": [persian.display_choice(choice) for choice in item["choices"]],
@@ -422,14 +420,14 @@ def tutor(request, course_slug, source_id):
         turn = TutorTurn.objects.create(**scope, kind=action, message=message, request_id=request_id)
         history = recent_tutor_turns(scope, 2) if action == "chat" else []
         problem = next(item for item in lesson.problems if item["id"] == scope["problem_id"])
-        if lesson.source_id == persian.LESSON:
+        if lesson.source_id in persian.LESSONS:
             title, body = persian.display_problem(problem)
             prompt, _ = persian.display_step(step)
         else:
             title, body = problem.get("title"), problem.get("body")
             prompt = step.get("stepTitle")
         context = {
-            "lesson": lesson.topics[:300],
+            "lesson": persian.LESSONS.get(lesson.source_id, {}).get("topics", lesson.topics)[:300],
             "problem": substitute(title, variables)[:300],
             "body": substitute(body, variables)[:1200],
             "step": substitute(prompt, variables)[:1200],
@@ -474,19 +472,16 @@ def lesson_speech(request, course_slug, source_id):
     data = submission.validated_data
     with transaction.atomic():
         lesson, step, seed, variables, scope = resolve_step(request, course_slug, source_id, data)
-        if lesson.source_id != persian.LESSON or tts.voice_path() is None:
+        if lesson.source_id not in persian.LESSONS or tts.voice_path() is None:
             return Response({"detail": "Persian audio is unavailable."}, status=503)
         if data["part"] == "intro":
-            text = (
-                "در درس آشنایی با اعداد طبیعی، ارزش مکانی رقم‌ها، گرد کردن، "
-                "بخش‌پذیری، تجزیه به عامل‌های اول و کوچک‌ترین مضرب مشترک را تمرین می‌کنیم."
-            )
+            text = persian.INTRO[lesson.source_id]
         elif data["part"] == "prompt":
             problem = next(item for item in lesson.problems if item["id"] == scope["problem_id"])
-            _, body = persian.display_problem(problem)
+            title, body = persian.display_problem(problem)
             prompt, labels = persian.display_step(step)
             options = " گزینه‌ها: " + "؛ ".join(labels) if labels else ""
-            text = substitute(" ".join(filter(None, [body, prompt, options])), variables)
+            text = substitute(" ".join(filter(None, [body or title, prompt, options])), variables)
         else:
             progress = StepHelp.objects.filter(**scope).first()
             hint_id = data.get("hint_id")

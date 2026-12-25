@@ -1,12 +1,29 @@
-"""Persian display text for OpenStax Elementary Algebra, Lesson 1.1."""
+"""Persian display text for OpenStax Elementary Algebra, Chapter 1."""
 
+import json
 import re
+from pathlib import Path
 
 
 LESSON = "2WuEiR1X-8H3f-DqjgOgrf33"
+ALGEBRA = "17CoNZBN-iKJD-YpdZ9bs8xo"
+DECIMALS = "2Xyy7QpH-lOvA-py5OcezvGU"
+LESSONS = {
+    LESSON: {"title": "درس ۱٫۱", "topics": "آشنایی با اعداد طبیعی"},
+    ALGEBRA: {"title": "درس ۱٫۲", "topics": "زبان جبر"},
+    DECIMALS: {"title": "درس ۱٫۷", "topics": "اعداد اعشاری"},
+}
+INTRO = {
+    LESSON: "در درس آشنایی با اعداد طبیعی، ارزش مکانی رقم‌ها، گرد کردن، بخش‌پذیری، تجزیه به عامل‌های اول و کوچک‌ترین مضرب مشترک را تمرین می‌کنیم.",
+    ALGEBRA: "در درس زبان جبر، جایگذاری متغیرها، تشخیص ضریب و جمله‌های متشابه، ترتیب عملیات و تفاوت عبارت و معادله را تمرین می‌کنیم.",
+    DECIMALS: "در این درس خواندن و نوشتن اعداد اعشاری، گرد کردن، جمع و ضرب، و تبدیل درصد به عدد اعشاری و برعکس را تمرین می‌کنیم.",
+}
+TRANSLATIONS = json.loads(Path(__file__).with_name("lesson_fa.json").read_text(encoding="utf-8"))
 PREFIX = "a53b893whole"
 DIGITS = str.maketrans("0123456789,", "۰۱۲۳۴۵۶۷۸۹٬")
 CHOICES = {
+    "yes": "بله", "no": "خیر", "tenth": "دهم", "hundredths": "صدم",
+    "thousandths": "هزارم", "$$ten-thousandths$$": "ده‌هزارم",
     "Yes": "بله", "No": "خیر", "ones": "یکان", "tens": "دهگان", "hundreds": "صدگان",
     "hundrend": "صدگان", "thousands": "هزارگان", "ten thousands": "ده‌هزارگان",
     "hundred thousands": "صدهزارگان", "millions": "میلیون", "ten millions": "ده‌میلیون",
@@ -81,6 +98,8 @@ FIGURE_HELP = {
 
 
 def display_help(hint):
+    if entry := TRANSLATIONS.get(hint["id"]):
+        return entry["title"], entry["text"]
     hint_id, title, source = hint["id"], hint.get("title", ""), hint.get("text", "")
     if hint_id in HELP:
         return HELP[hint_id]
@@ -170,6 +189,8 @@ def display_help(hint):
 
 
 def display_problem(problem):
+    if entry := TRANSLATIONS.get(problem["id"]):
+        return entry["title"], entry["body"]
     match = re.fullmatch(PREFIX + r"(\d+)", problem["id"])
     if not match:
         return problem.get("title", ""), problem.get("body", "")
@@ -193,6 +214,8 @@ def display_problem(problem):
 
 
 def display_step(step):
+    if entry := TRANSLATIONS.get(step["id"]):
+        return entry["title"], entry["choices"]
     match = re.fullmatch(PREFIX + r"(\d+)([a-z])", step["id"])
     title = step.get("stepTitle", "")
     labels = [display_choice(choice) for choice in step.get("choices") or []]

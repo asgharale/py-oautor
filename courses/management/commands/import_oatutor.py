@@ -4,6 +4,7 @@ from pathlib import Path
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from courses import persian
 from courses.models import Course, Lesson
 from courses.place_value_erratum import LESSON_ID, correct_place_value
 
@@ -52,6 +53,20 @@ class Command(BaseCommand):
             if source_id == LESSON_ID:
                 correct_place_value(problem)
             for step in problem.get("steps", []):
+                if source_id in (persian.ALGEBRA, persian.DECIMALS):
+                    # The upstream keys omit x in 8x² and the minus sign in -2.0531.
+                    if step["id"] == "a4d2b33use16a":
+                        step["stepAnswer"] = [step["stepAnswer"][0].replace("$$8^2$$", "$$8x^2$$")]
+                    if step["id"] == "ad4e7e2decimals6a":
+                        step["stepAnswer"] = ["negative two and $$five-hundred-thirty-one$$ ten thousandth"]
+                    if step.get("choices") and step["stepAnswer"][0] not in step["choices"]:
+                        raise CommandError(f"Unknown answer for {step['id']}")
+                    items = [problem, step, *step.get("hints", {}).get("DefaultPathway", [])]
+                    for item in items:
+                        if item["id"] not in persian.TRANSLATIONS:
+                            raise CommandError(f"Missing Persian translation for {item['id']}")
+                    if len(persian.display_step(step)[1]) != len(step.get("choices") or []):
+                        raise CommandError(f"Check translated choices for {step['id']}")
                 step["knowledgeComponents"] = skills.get(step["id"], [])
             by_lesson[source_id].append(problem)
         if not any(by_lesson.values()):

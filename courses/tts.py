@@ -46,6 +46,15 @@ def spoken_text(text):
     for written, spoken in MATH_READINGS.items():
         text = re.sub(rf"\b{written}\b", spoken, text)
     text = re.sub(r"\\(?:left|right)\b", "", text)
+    for symbol, phrase in {
+        r"\leq": "کوچک‌تر یا مساوی", r"\geq": "بزرگ‌تر یا مساوی",
+        r"\neq": "نامساوی با", ">": "بزرگ‌تر از", "<": "کوچک‌تر از",
+    }.items():
+        text = text.replace(symbol, f" {phrase} ")
+    text = re.sub(r"(?<=\d)(?=[xyzabp(])", " ضرب در ", text)
+    variables = {"x": "ایکس", "y": "وای", "z": "زِد", "a": "اِی", "b": "بی", "p": "پی"}
+    text = re.sub(r"\b[xyzabp]\b", lambda m: variables[m[0]], text)
+    text = text.replace("(", " پرانتز باز ").replace(")", " پرانتز بسته ")
     text = re.sub(r"\\(?:d?frac)\{([^{}]+)\}\{([^{}]+)\}", r"\1 تقسیم بر \2", text)
     text = re.sub(r"\\sqrt\{([^{}]+)\}", r"جذر \1", text)
     text = re.sub(r"\^(?:\{(\d+)\}|(\d+))", r" به توان \1\2 ", text)
