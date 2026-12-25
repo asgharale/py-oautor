@@ -265,7 +265,7 @@ def submit_attempt(request, course_slug, source_id):
     attempt, created = Attempt.objects.get_or_create(
         student=request.user, request_id=data["request_id"],
         defaults=fields | {
-            "correct": grade_answer(data["answer"], answers, step.get("answerType")),
+            "correct": grade_answer(data["answer"], answers, step.get("answerType"), symbolic=not step.get("choices")),
             "used_help": used_help,
         },
     )
@@ -318,7 +318,7 @@ def step_help(request, course_slug, source_id):
                 raise ValidationError({"answer": "Open the scaffold before answering."})
             selected = variables | choose_variables(hint.get("variabilization"), seed)
             answers = [substitute(answer, selected) for answer in hint.get("hintAnswer") or []]
-            correct = grade_answer(data["answer"], answers, hint.get("answerType"))
+            correct = grade_answer(data["answer"], answers, hint.get("answerType"), symbolic=not hint.get("choices"))
             if correct:
                 completed.add(hint_id)
         StepHelp.objects.update_or_create(

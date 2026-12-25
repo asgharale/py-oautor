@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { easierQuestion } from './practiceQuestions.js'
 
 const props = defineProps({ problemId: String, locale: String })
 const selected = ref(null)
@@ -27,10 +28,18 @@ const questions = [
     ['Write three hundred seven in digits.', '370', '307', 'Put zero in the tens place.']],
 ]
 const fa = computed(() => props.locale === 'fa')
-const number = Number(/^a53b893whole(\d+)$/.exec(props.problemId)?.[1])
-const question = questions.find(([ids]) => ids.includes(number))
-const labels = computed(() => question?.[fa.value ? 2 : 3])
-const solved = computed(() => selected.value === question?.[1])
+const number = computed(() => Number(/(\d+)$/.exec(props.problemId)?.[1]))
+const original = computed(() => /^a53b893whole\d+$/.test(props.problemId)
+  ? questions.find(([ids]) => ids.includes(number.value)) : undefined)
+const correctIndex = computed(() => original.value?.[1] ?? number.value % 2)
+const labels = computed(() => {
+  if (original.value) return original.value[fa.value ? 2 : 3]
+  const localized = easierQuestion(props.problemId)?.[fa.value ? 1 : 2]
+  if (!localized) return undefined
+  const [prompt, correct, incorrect, hint] = localized
+  return correctIndex.value === 0 ? localized : [prompt, incorrect, correct, hint]
+})
+const solved = computed(() => selected.value === correctIndex.value)
 </script>
 
 <template>

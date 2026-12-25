@@ -4,6 +4,8 @@ import re
 from decimal import Decimal
 from fractions import Fraction
 
+from .symbolic import equivalent_polynomial
+
 
 PLACEHOLDER = re.compile(r"@\{([^{}]+)\}")
 SCALE = 2 ** 32
@@ -117,7 +119,7 @@ def keyboard_fraction(answer):
     return f"{top}/{bottom}"
 
 
-def grade_answer(attempt, answers, answer_type, precision=5):
+def grade_answer(attempt, answers, answer_type, precision=5, *, symbolic=True):
     normalized = normalize(attempt)
     if not normalized:
         return False
@@ -126,6 +128,8 @@ def grade_answer(attempt, answers, answer_type, precision=5):
     if answer_type == "string":
         return False
     if "/" in normalized and any(normalized == keyboard_fraction(answer) for answer in answers):
+        return True
+    if symbolic and any(equivalent_polynomial(normalized, normalize(answer)) for answer in answers):
         return True
     try:
         submitted = numeric_expression(attempt)
