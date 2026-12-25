@@ -13,7 +13,9 @@ onErrorCaptured(() => { failed.value = true; return false })
 
 <template>
   <div class="lesson-text" dir="auto">
-    <Suspense v-if="rich && !failed">
+    <!-- A standalone greater-than sign starts an empty Markdown blockquote. -->
+    <bdi v-if="/^[<>=+−-]$/.test(text.trim())" dir="ltr">{{ text }}</bdi>
+    <Suspense v-else-if="rich && !failed">
       <RichLessonText :text="text" :problem-id="problemId" />
       <template #fallback><span class="plain-text">{{ text }}</span></template>
     </Suspense>
