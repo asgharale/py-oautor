@@ -55,7 +55,7 @@ const solved = computed(() => selected.value === correctIndex.value)
 </template>
 
 <style scoped>
-.practice { background: #e7f4ed; padding: 1rem; border-radius: .8rem; margin-block: .8rem; }
+.practice { background: var(--surface-soft); border: 1px solid var(--line); padding: 1rem; border-radius: .8rem; margin-block: .8rem; }
 button { margin-inline-end: .5rem; }
 button[aria-pressed=true] { border: 2px solid var(--ink); }
 </style>

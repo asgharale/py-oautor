@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+from .admin_theme import UNFOLD
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 SECRET_KEY = (
@@ -18,7 +20,9 @@ CSRF_TRUSTED_ORIGINS = [
     ).split(",") if origin
 ]
 ROOT_URLCONF = "pyoautor.urls"
+LOGIN_REDIRECT_URL = "/admin/"
 INSTALLED_APPS = [
+    "unfold",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -55,7 +59,8 @@ DATABASES = {"default": {
     "PORT": os.environ.get("POSTGRES_PORT", "5432"),
 }}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-STATIC_URL = "/static/"
+STATIC_URL = "/static/" if DEBUG else "/assets/static/"
+STATIC_ROOT = Path(os.environ.get("PYOAUTOR_STATIC_ROOT", BASE_DIR / "staticfiles"))
 LANGUAGE_CODE = "fa"
 TIME_ZONE = "Asia/Tehran"
 USE_TZ = True

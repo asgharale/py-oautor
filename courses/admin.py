@@ -3,9 +3,13 @@ import json
 from urllib.parse import urlencode
 
 from django.contrib import admin
+from django.contrib.auth.admin import GroupAdmin as DjangoGroupAdmin, UserAdmin as DjangoUserAdmin
+from django.contrib.auth.models import Group, User
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.utils import timezone
+from unfold.admin import ModelAdmin
+from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 
 from .adaptive import lesson_progress
 from .admin_authoring import LessonAdmin
@@ -16,6 +20,21 @@ admin.site.site_header = "مدیریت پایوتور"
 admin.site.site_title = "پایوتور"
 admin.site.index_title = "مدیریت آموزش"
 admin.site.index_template = "courses/admin_home.html"
+
+admin.site.unregister(User)
+admin.site.unregister(Group)
+
+
+@admin.register(User)
+class UserAdmin(DjangoUserAdmin, ModelAdmin):
+    form = UserChangeForm
+    add_form = UserCreationForm
+    change_password_form = AdminPasswordChangeForm
+
+
+@admin.register(Group)
+class GroupAdmin(DjangoGroupAdmin, ModelAdmin):
+    pass
 
 
 def export_csv(name, headings, rows):
@@ -33,7 +52,7 @@ def export_csv(name, headings, rows):
 
 
 @admin.register(Course)
-class CourseAdmin(admin.ModelAdmin):
+class CourseAdmin(ModelAdmin):
     search_fields = ("title", "slug")
 
 
@@ -41,7 +60,7 @@ admin.site.register(Lesson, LessonAdmin)
 
 
 @admin.register(Enrollment)
-class EnrollmentAdmin(admin.ModelAdmin):
+class EnrollmentAdmin(ModelAdmin):
     list_display = ("student", "course")
     list_filter = ("course",)
     search_fields = ("student__username", "course__title")
@@ -66,7 +85,7 @@ class EnrollmentAdmin(admin.ModelAdmin):
 
 
 @admin.register(LessonExperiment)
-class LessonExperimentAdmin(admin.ModelAdmin):
+class LessonExperimentAdmin(ModelAdmin):
     list_display = ("name", "enabled", "treatment_percent", "group_a", "group_b")
     list_filter = ("enabled",)
     autocomplete_fields = ("control", "treatment")
@@ -93,7 +112,7 @@ class LessonExperimentAdmin(admin.ModelAdmin):
         return "—"
 
 
-class EventReadOnlyAdmin(admin.ModelAdmin):
+class EventReadOnlyAdmin(ModelAdmin):
     def has_add_permission(self, request):
         return False
 

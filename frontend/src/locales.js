@@ -1,6 +1,9 @@
 export const messages = {
   en: {
     skip: 'Skip to main content',
+    theme: 'Appearance', systemTheme: 'System', lightTheme: 'Light', darkTheme: 'Dark',
+    courseUnavailable: 'This course is unavailable to your account.',
+    lessonUnavailable: 'This lesson is unavailable.',
     signIn: 'Sign in', signOut: 'Sign out', username: 'Username', password: 'Password',
     connecting: 'Connecting…', loading: 'Loading…', retry: 'Retry',
     courses: 'Your courses', reloadCourses: 'Reload courses', noCourses: 'You’re not enrolled in any courses yet.',
@@ -24,6 +27,9 @@ export const messages = {
   },
   fa: {
     skip: 'رفتن به محتوای اصلی',
+    theme: 'ظاهر', systemTheme: 'سیستم', lightTheme: 'روشن', darkTheme: 'تاریک',
+    courseUnavailable: 'این دوره برای حساب شما در دسترس نیست.',
+    lessonUnavailable: 'این درس در دسترس نیست.',
     signIn: 'ورود', signOut: 'خروج', username: 'نام کاربری', password: 'رمز عبور',
     connecting: 'در حال اتصال…', loading: 'در حال بارگذاری…', retry: 'تلاش دوباره',
     courses: 'دوره‌های من', reloadCourses: 'بارگذاری دوبارهٔ دوره‌ها', noCourses: 'هنوز در هیچ دوره‌ای ثبت‌نام نکرده‌اید.',

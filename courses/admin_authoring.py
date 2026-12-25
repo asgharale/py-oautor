@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
+from unfold.admin import ModelAdmin
 
 from . import ai, persian
 from .authoring import (
@@ -35,7 +36,7 @@ class LessonForm(forms.ModelForm):
         return published
 
 
-class LessonAdmin(admin.ModelAdmin):
+class LessonAdmin(ModelAdmin):
     form = LessonForm
     list_display = ("title", "course", "position", "published", "question_link")
     list_filter = ("course", "published")

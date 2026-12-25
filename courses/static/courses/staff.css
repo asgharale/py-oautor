@@ -1,0 +1,65 @@
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+html[dir="rtl"] body { font-family: Tahoma, "Segoe UI", sans-serif; }
+html[dir="rtl"] #nav-sidebar {
+    border-right: 0;
+    border-inline-end: 1px solid var(--hairline-color);
+}
+html[dir="rtl"] #nav-sidebar ol a > .material-symbols-outlined {
+    margin-right: 0;
+    margin-inline-end: .75rem;
+}
+:root {
+    --body-fg: var(--color-font-default-light);
+    --darkened-bg: var(--color-base-50);
+    --hairline-color: var(--color-base-200);
+    --staff-input: white;
+    --staff-action: var(--color-primary-700);
+    --staff-on-action: white;
+}
+:root.dark {
+    --body-fg: var(--color-font-default-dark);
+    --darkened-bg: var(--color-base-800);
+    --hairline-color: var(--color-base-700);
+    --staff-input: var(--color-base-900);
+    --staff-action: var(--color-primary-300);
+    --staff-on-action: var(--color-primary-950);
+}
+.staff-workspace { font-size: .94rem; line-height: 1.8; }
+.staff-workspace h2, .staff-workspace h3 { font-weight: bold; color: inherit; margin-block: .75rem; }
+.staff-workspace h2 { font-size: 1.18rem; }
+.staff-workspace a, .report a {
+    color: var(--staff-action);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+.staff-workspace .button, .staff-quick-links .button, .staff-action,
+.staff-workspace input[type="submit"] {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: .42rem .85rem;
+    background: var(--staff-action);
+    color: var(--staff-on-action);
+    border-radius: .65rem;
+    font-weight: bold;
+    text-decoration: none;
+    cursor: pointer;
+}
+.staff-quick-links { display: flex; flex-wrap: wrap; gap: .7rem; margin-block: 1rem 1.4rem; }
+.staff-workspace input:not([type=submit]), .staff-workspace textarea,
+.staff-workspace select, .report select {
+    color: var(--body-fg);
+    background: var(--staff-input);
+    border: 1px solid var(--hairline-color);
+    padding: .5rem .65rem;
+    border-radius: .55rem;
+}
+.staff-workspace table th, .staff-workspace table td {
+    border-block-end: 1px solid var(--hairline-color);
+    padding: .6rem .7rem;
+}
+.staff-workspace table th { background: var(--darkened-bg); }
+.staff-workspace .errorlist { color: light-dark(#9b211d, #ffb4ab); }
+.staff-workspace .helptext { display: block; margin-block-start: .25rem; }
+.staff-workspace ul:not(.stats, .errorlist) { list-style: disc; padding-inline-start: 1.3rem; }

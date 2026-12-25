@@ -1,13 +1,18 @@
 {% extends "admin/index.html" %}
 {% block content %}
+<nav class="staff-quick-links" aria-label="پیوندهای مدیریت">
 {% if perms.auth.view_user and perms.courses.view_attempt and perms.courses.view_enrollment %}
-<p><a class="button" href="{% url 'staff_students' %}">دانش‌آموزان و تحلیل عملکرد</a></p>
+<a class="button" href="{% url 'staff_students' %}">دانش‌آموزان و تحلیل عملکرد</a>
 {% endif %}
 {% if perms.auth.add_user and perms.courses.add_enrollment %}
-<p><a class="button" href="{% url 'staff_student_create' %}">ساخت حساب دانش‌آموز</a></p>
+<a class="button" href="{% url 'staff_student_create' %}">ساخت حساب دانش‌آموز</a>
+{% endif %}
+{% if perms.courses.add_lesson and perms.courses.change_lesson %}
+<a class="button" href="{% url 'admin:lesson_generate_batch' %}">ساخت درس با هوش مصنوعی</a>
 {% endif %}
 {% if perms.courses.view_attempt and perms.courses.view_tutorevent and perms.courses.view_enrollment and perms.courses.view_course %}
-<p style="margin:0 0 24px"><a class="button" href="{% url 'dashboard' %}">گزارش یادگیری و نمودارها</a></p>
+<a class="button" href="{% url 'dashboard' %}">گزارش یادگیری و نمودارها</a>
 {% endif %}
+</nav>
 {{ block.super }}
 {% endblock %}

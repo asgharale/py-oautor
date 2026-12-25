@@ -15,6 +15,13 @@ class StaffWorkflowsTests(TestCase):
         self.staff = get_user_model().objects.create_superuser("teacher", password="Staff-test-#####7")
         self.client.force_login(self.staff)
 
+    def test_admin_login_opened_directly_returns_to_dashboard(self):
+        self.client.logout()
+        response = self.client.post(reverse("admin:login"), {
+            "username": "teacher", "password": "Staff-test-#####7",
+        })
+        self.assertRedirects(response, reverse("admin:index"))
+
     def test_create_student_enroll_and_report_first_unaided_answers(self):
         password = "Learner-test-#####8"
         response = self.client.post(reverse("staff_student_create"), {
