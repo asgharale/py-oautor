@@ -16,6 +16,9 @@ REAL_NUMBERS = "18WoUnXv-sWJg-uBf30vAPT6"
 PROPERTIES = "1p2KB2qL-6C8L-C2Wa7vlKRR"
 MEASUREMENT = "1XTZ1dsX-ho0Z-eeXIxkRnTO"
 LESSONS = {
+    "5nxOGZ9h-2yZb-KSTsotxakA": {"title": "درس ۲٫۵", "topics": "حل معادله با کسر و اعشار"},
+    "1PJcREVf-IC8G-zCXoxW6LcS": {"title": "درس ۲٫۶", "topics": "حل فرمول برای متغیر مشخص"},
+    "7la5GIVi-ErPo-K60rOgYsp0": {"title": "درس ۲٫۷", "topics": "حل نامعادلهٔ خطی"},
     "6jPCR6HX-7RuW-YGHxAzCYho": {"title": "درس ۲٫۱", "topics": "حل معادله با جمع و تفریق دو طرف"},
     "1s7ctXbB-uX8a-sDviinLAZR": {"title": "درس ۲٫۲", "topics": "حل معادله با ضرب و تقسیم دو طرف"},
     "0roMaen1-dCkD-WT1x97oJZy": {"title": "درس ۲٫۳", "topics": "معادله با متغیر و عدد ثابت در دو طرف"},
@@ -32,6 +35,9 @@ LESSONS = {
     MEASUREMENT: {"title": "درس ۱٫۱۰", "topics": "دستگاه‌های اندازه‌گیری"},
 }
 INTRO = {
+    "5nxOGZ9h-2yZb-KSTsotxakA": "با ضرب دو طرف در کوچک‌ترین مخرج مشترک یا توانی از ۱۰، معادله‌های کسری و اعشاری را ساده می‌کنیم.",
+    "1PJcREVf-IC8G-zCXoxW6LcS": "متغیر خواسته‌شده را در فرمول تنها می‌گذاریم و فرمول‌ها را در مسئله‌های مسافت، مساحت و سود ساده به کار می‌بریم.",
+    "7la5GIVi-ErPo-K60rOgYsp0": "نامعادله‌ها را حل می‌کنیم، تغییر جهت علامت را هنگام ضرب یا تقسیم بر عدد منفی بررسی می‌کنیم و جواب را به صورت بازه می‌نویسیم.",
     "6jPCR6HX-7RuW-YGHxAzCYho": "با افزودن یا کم‌کردن مقدار یکسان از هر دو طرف، معادله را حل می‌کنیم و جواب را با جایگذاری بررسی می‌کنیم.",
     "1s7ctXbB-uX8a-sDviinLAZR": "از ضرب و تقسیم دو طرف برای تنها گذاشتن متغیر استفاده می‌کنیم و مسئله‌های ساده را به معادله تبدیل می‌کنیم.",
     "0roMaen1-dCkD-WT1x97oJZy": "جمله‌های متغیر را در یک طرف و عددهای ثابت را در طرف دیگر جمع می‌کنیم.",
@@ -50,6 +56,7 @@ INTRO = {
 TRANSLATIONS = json.loads(Path(__file__).with_name("lesson_fa.json").read_text(encoding="utf-8"))
 TRANSLATIONS.update(json.loads(Path(__file__).with_name("chapter_one_fa.json").read_text(encoding="utf-8")))
 TRANSLATIONS.update(json.loads(Path(__file__).with_name("chapter_two_fa.json").read_text(encoding="utf-8")))
+TRANSLATIONS.update(json.loads(Path(__file__).with_name("chapter_two_batch_two_fa.json").read_text(encoding="utf-8")))
 PREFIX = "a53b893whole"
 DIGITS = str.maketrans("0123456789,", "۰۱۲۳۴۵۶۷۸۹٬")
 CHOICES = {

@@ -106,6 +106,28 @@ export const practiceBatches = [
       [[26,27,28], ['معادلهٔ x + ۲ = ۲ + x برای چند مقدار x برقرار است؟', 'برای همهٔ مقدارها', 'فقط برای یک مقدار', 'طرفین با جابه‌جایی جمله‌ها یکسان‌اند.'], ['For how many values of x is x + 2 = 2 + x true?', 'All values', 'Only one value', 'Swapping the terms makes both sides identical.']],
     ],
   },
+  {
+    a8583b4FracDec: [
+      [[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22], ['برای حذف مخرج‌های ۲ و ۳، دو طرف معادله را در چه عددی ضرب کنیم؟', '۶', '۵', 'عدد باید بر هر دو مخرج بخش‌پذیر باشد.'], ['What can you multiply both sides by to clear denominators 2 and 3?', '6', '5', 'Pick a multiple of both denominators.']],
+      [[23,24,25,26,27,28,29,30], ['برای حذف اعشار از ۰٫۲x = ۱٫۴، دو طرف را در چه عددی ضرب کنیم؟', '۱۰', '۲', 'هر دو عدد یک رقم بعد از ممیز دارند.'], ['What clears the decimals in 0.2x = 1.4 when multiplying both sides?', '10', '2', 'Each number has one decimal place.']],
+    ],
+    a1f32dfFormula: [
+      [[1,2,3], ['اگر سرعت ۳ مایل بر ساعت و زمان ۲ ساعت باشد، مسافت چند مایل است؟', '۶', '۵', 'مسافت برابر حاصل ضرب سرعت در زمان است.'], ['At 3 miles per hour for 2 hours, how far do you travel?', '6 miles', '5 miles', 'Multiply rate by time.']],
+      [[4,5,7,16,17,18], ['با سرعت ۳ مایل بر ساعت، طی کردن ۱۲ مایل چند ساعت طول می‌کشد؟', '۴', '۳۶', 'مسافت را بر سرعت تقسیم کنید.'], ['At 3 miles per hour, how long does 12 miles take?', '4 hours', '36 hours', 'Divide distance by rate.']],
+      [[6,8,19,20,21,22], ['برای پیمودن ۱۲ مایل در ۳ ساعت، سرعت چند مایل بر ساعت است؟', '۴', '۳۶', 'مسافت را بر زمان تقسیم کنید.'], ['What rate covers 12 miles in 3 hours?', '4 mph', '36 mph', 'Divide distance by time.']],
+      [[9,10], ['اگر مساحت مثلث ۶ و قاعده ۴ باشد، ارتفاع چقدر است؟', '۳', '۲۴', 'مساحت را دو برابر و سپس بر قاعده تقسیم کنید.'], ['A triangle has area 6 and base 4. What is its height?', '3', '24', 'Double the area and divide by the base.']],
+      [[11,12], ['اگر سود ۱۰ و حاصل ضرب نرخ در زمان ۰٫۲ باشد، اصل سرمایه چند است؟', '۵۰', '۲', 'سود را بر حاصل ضرب نرخ در زمان تقسیم کنید.'], ['If simple interest is 10 and rate times time is 0.2, what is the principal?', '50', '2', 'Divide interest by the product of rate and time.']],
+      [[13,14,15,23,24,25,26,27,28], ['در معادلهٔ x + y = ۸، کدام عبارت y را تنها می‌گذارد؟', 'y = ۸ − x', 'y = ۸ + x', 'از دو طرف x کم کنید.'], ['Which equation isolates y in x + y = 8?', 'y = 8 − x', 'y = 8 + x', 'Subtract x from both sides.']],
+      [[29,30,31], ['در فرمول A = bh، برای تنها گذاشتن h چه کنیم؟', 'دو طرف را بر b تقسیم کنیم.', 'از دو طرف b کم کنیم.', 'برای خنثی کردن ضرب در b، بر b تقسیم کنید.'], ['How do you isolate h in A = bh?', 'Divide both sides by b.', 'Subtract b from both sides.', 'Division undoes multiplication.']],
+    ],
+    afaf721inequalities: [
+      [[1,2,3], ['آیا نقطهٔ ۲ در جواب نامعادلهٔ «x بزرگ‌تر یا مساوی ۲» قرار دارد؟', 'بله', 'خیر', 'علامت «یا مساوی» یعنی کران هم در جواب است.'], ['Is 2 included in the solution of x ≥ 2?', 'Yes', 'No', 'The equality part includes the endpoint.']],
+      [[4,5,6,16,17,18,19,20], ['اگر به دو طرف نامعادله ۲ اضافه کنیم، جهت علامت چه می‌شود؟', 'ثابت می‌ماند.', 'عوض می‌شود.', 'افزودن مقدار یکسان، ترتیب دو طرف را تغییر نمی‌دهد.'], ['What happens to the inequality sign when you add 2 to both sides?', 'It stays the same.', 'It reverses.', 'Adding the same amount preserves order.']],
+      [[7,8,12,13,21,24], ['اگر دو طرف نامعادله را بر ۲ تقسیم کنیم، جهت علامت چه می‌شود؟', 'ثابت می‌ماند.', 'عوض می‌شود.', 'تقسیم بر عدد مثبت جهت را تغییر نمی‌دهد.'], ['What happens to the inequality sign when you divide both sides by 2?', 'It stays the same.', 'It reverses.', 'Division by a positive number preserves order.']],
+      [[9,10,11,14,15,22,23,25], ['اگر دو طرف نامعادله را بر ۲− تقسیم کنیم، جهت علامت چه می‌شود؟', 'عوض می‌شود.', 'ثابت می‌ماند.', 'تقسیم بر عدد منفی ترتیب دو طرف را برعکس می‌کند.'], ['What happens to the inequality sign when you divide both sides by −2?', 'It reverses.', 'It stays the same.', 'Division by a negative number reverses order.']],
+      [[26,27,28,29,30], ['برای حذف x از طرف راست نامعادلهٔ ۳x > x + ۴ چه کنیم؟', 'از دو طرف x کم کنیم.', 'به دو طرف x اضافه کنیم.', 'تفریق x از طرف راست، جملهٔ x را حذف می‌کند.'], ['How do you remove x from the right side of 3x > x + 4?', 'Subtract x from both sides.', 'Add x to both sides.', 'Subtracting x cancels the x on the right.']],
+    ],
+  },
 ]
 
 export function easierQuestion(problemId) {

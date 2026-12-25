@@ -39,8 +39,20 @@ def spoken_text(text):
 
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)|##[^#]+##", "", text)
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    def say_interval(match):
+        begin, lower, upper, end = match.groups()
+        left = "کروشه باز" if begin == "[" else "پرانتز باز"
+        right = "کروشه بسته" if end == "]" else "پرانتز بسته"
+        return f" {left} از {lower} تا {upper} {right} "
+
+    text = re.sub(
+        r"(?<=\$)([([])([^,$]+),\s*([^,$]+)([)\]])(?=\$)",
+        lambda match: say_interval(match) if r"\infty" in match[0] else match[0],
+        text,
+    )
     text = text.translate(LOCALIZED_DIGITS).translate(str.maketrans("يك", "یک", "ـ"))
     text = text.replace(r"{,}", ",").replace("$", "")
+    text = text.replace(r"\infty", " بی‌نهایت ").replace(r"\pi", " پی ").replace(r"\%", " درصد ")
     text = re.sub(r"\bگرد(?=\s+(?:کن|کرد|شد))", "گِرد", text)
     text = re.sub(r"\b(عدد|رقم|جایگاه)\s+(?=\d)", r"\1ِ ", text)
     for written, spoken in MATH_READINGS.items():
@@ -70,11 +82,12 @@ def spoken_text(text):
         "u": "یو", "C": "سی", "F": "اِف", "e": "ای", "f": "اِف", "g": "جی",
         "h": "اِچ", "i": "آی", "j": "جِی", "k": "کِی", "l": "اِل", "o": "اُ",
         "s": "اِس", "t": "تی", "v": "وی", "w": "دابلیو",
+        "A": "اِی", "H": "اِچ", "I": "آی", "L": "اِل", "P": "پی", "V": "وی", "W": "دابلیو",
     }
     text = re.sub(r"\\operatorname\{([^{}]+)\}", r"\1", text)
     text = text.replace(r"\times", "×").replace(r"\cdot", "×").replace(r"\div", "÷")
-    text = re.sub(r"(?<=[0-9a-z)])\s*(?=[a-z(])", " ضرب در ", text)
-    text = re.sub(r"\b[a-zCF]\b", lambda m: variables.get(m[0], m[0]), text)
+    text = re.sub(r"(?<=[0-9a-zA-Z)])\s*(?=[a-zA-Z(])", " ضرب در ", text)
+    text = re.sub(r"\b[a-zA-Z]\b", lambda m: variables.get(m[0], m[0]), text)
     text = text.replace("(", " پرانتز باز ").replace(")", " پرانتز بسته ")
     text = re.sub(r"\^(?:\{(\d+)\}|(\d+))", r" به توان \1\2 ", text)
     for symbol, spoken in {

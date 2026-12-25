@@ -6,6 +6,7 @@ from django.db import transaction
 
 from courses import persian
 from courses.chapter_two_errata import HINT_ANSWERS, HINT_TEXT_REPLACEMENTS
+from courses.equation_inequality_errata import correct_equation_inequality_step
 from courses.models import Course, Lesson
 from courses.place_value_erratum import LESSON_ID, correct_place_value
 
@@ -19,6 +20,7 @@ def read_json(path):
 
 def prepare_chapter_step(problem, step):
     """Keep the original identifiers while resolving known source errata."""
+    correct_equation_inequality_step(step)
     key = step["id"]
     if key == "a4d2b33use16a":
         step["stepAnswer"] = [step["stepAnswer"][0].replace("$$8^2$$", "$$8x^2$$")]
