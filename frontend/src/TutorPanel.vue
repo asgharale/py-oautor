@@ -1,13 +1,15 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import LessonText from './LessonText.vue'
 
 const props = defineProps({
   problemId: { type: String, required: true },
   labels: { type: Object, required: true },
   request: { type: Function, required: true },
+  prompt: { type: String, required: true },
+  expanded: { type: Boolean, required: true },
 })
-const expanded = ref(false)
+const emit = defineEmits(['toggle'])
 const turns = ref([])
 const draft = ref('')
 const error = ref('')
@@ -27,24 +29,25 @@ async function send(action) {
   }
 }
 
-function toggle() {
-  expanded.value = !expanded.value
-  if (expanded.value) send('history')
-}
+watch(() => props.expanded, (expanded) => {
+  if (expanded && !busy.value) send('starter')
+}, { immediate: true })
 </script>
 
 <template>
   <div class="tutor-panel">
     <button type="button" class="tool-circle chat-launch" :disabled="busy" :aria-expanded="expanded"
-      :aria-label="expanded ? labels.closeTutor : labels.aiTutor" :title="labels.aiTutor" @click="toggle">
+      :aria-label="expanded ? labels.closeTutor : labels.aiTutor" :title="labels.aiPrivacy"
+      aria-controls="floating-tutor" aria-describedby="help-credit" @click="emit('toggle')">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 3v3M5 6h14a2 2 0 0 1 2 2v10H10l-5 4v-4H3V8a2 2 0 0 1 2-2Z"/>
         <path d="M8 11v2m8-2v2"/>
       </svg>
     </button>
-    <div class="help-card" v-if="expanded" @keydown.esc="expanded = false">
-      <button type="button" @click="expanded = false">{{ labels.closeTutor }}</button>
+    <div id="floating-tutor" class="help-card" v-if="expanded">
+      <button type="button" @click="emit('toggle')">{{ labels.closeTutor }}</button>
       <h3>{{ labels.aiTutor }}</h3>
+      <LessonText :text="prompt" :problem-id="problemId" />
       <p>{{ labels.aiPrivacy }}</p>
       <div role="log" :aria-label="labels.aiTutor">
         <div v-for="(turn, index) in turns" :key="index">
@@ -65,6 +68,5 @@ function toggle() {
 </template>
 
 <style scoped>
-.tutor-panel { margin-block: 0 1.25rem; }
 textarea { font: inherit; max-inline-size: 100%; }
 </style>

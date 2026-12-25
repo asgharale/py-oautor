@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, ref, watch, watchEffect } from 'vue'
 import { localizeError, messages } from './locales'
 
 import PracticeStep from './PracticeStep.vue'
@@ -36,6 +36,59 @@ const displayedProblems = computed(() => {
   return browseProblems.value ? problems : problems.filter(problem => problem.id === activeProblem.value)
 })
 const firstProblem = computed(() => lesson.value?.problems.find(problem => problem.steps.length))
+const browseHelpProblem = ref(null)
+const selectedHelpStep = ref(null)
+const openTool = ref(null)
+const helpProblem = computed(() => displayedProblems.value.find(problem =>
+  problem.id === (browseProblems.value ? browseHelpProblem.value : activeProblem.value)))
+const helpStep = computed(() => {
+  const problem = helpProblem.value
+  if (!problem) return null
+  const supported = problem.steps.filter(step => step.has_help || (step.gradable && lesson.value.ai_available))
+  const solved = lesson.value.progress.solved_steps[problem.id] ?? []
+  return supported.find(step => step.id === selectedHelpStep.value)
+    ?? supported.find(step => !solved.includes(step.id))
+    ?? supported[0] ?? null
+})
+const helpContextKey = computed(() => helpStep.value && JSON.stringify([
+  lesson.value.source_id, helpProblem.value.id, helpStep.value.id, variant.value,
+]))
+watch(helpContextKey, () => { openTool.value = null })
+
+function selectHelpStep(problem, step) {
+  if (browseProblems.value) browseHelpProblem.value = problem.id
+  selectedHelpStep.value = step.id
+}
+
+function onProblemToggle(problem, event) {
+  if (!browseProblems.value) return
+  if (event.currentTarget.open) {
+    browseHelpProblem.value = problem.id
+    if (!problem.steps.some(step => step.id === selectedHelpStep.value)) selectedHelpStep.value = null
+  } else if (browseHelpProblem.value === problem.id) {
+    browseHelpProblem.value = null
+  }
+}
+
+function toggleBrowse() {
+  browseHelpProblem.value = null
+  selectedHelpStep.value = null
+  browseProblems.value = !browseProblems.value
+}
+
+function closeTool() {
+  const selector = openTool.value === 'guide' ? '.hint-launch' : '.chat-launch'
+  openTool.value = null
+  nextTick(() => document.querySelector(selector)?.focus())
+}
+
+function toggleGuide() {
+  if (openTool.value === 'guide') closeTool()
+  else {
+    openTool.value = 'guide'
+    requestHelp(helpProblem.value, helpStep.value, 'start')
+  }
+}
 const busy = ref(false)
 const error = ref('')
 
@@ -127,6 +180,9 @@ async function loadLesson(selected, number = 0) {
   variant.value = number
   activeProblem.value = lesson.value.progress.next_problem_id
   browseProblems.value = false
+  browseHelpProblem.value = null
+  selectedHelpStep.value = null
+  openTool.value = null
   drafts.value = {}
   results.value = {}
   help.value = {}
@@ -182,7 +238,7 @@ function requestTutor(problem, step, action, message) {
     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': session.value.csrfToken },
     body: JSON.stringify({
       action, message, step_id: step.id, variant_token: problem.variant_token,
-      request_id: action === 'history' ? undefined : crypto.randomUUID(),
+      request_id: ['history', 'starter'].includes(action) ? undefined : crypto.randomUUID(),
     }),
   })
 }
@@ -276,17 +332,19 @@ onMounted(initialize)
         :disabled="busy || variant >= 1000000"
         @click="openLesson(lesson, variant + 1)"
       >{{ t.variant }}</button>
-      <button v-if="lesson.problems.length" :disabled="busy" @click="browseProblems = !browseProblems">
+      <button v-if="lesson.problems.length" :disabled="busy" @click="toggleBrowse">
         {{ browseProblems ? t.adaptive : t.browse }}
       </button>
       </div>
       <details
         v-for="problem in displayedProblems" :id="'problem-' + problem.id" :key="problem.id"
         :open="!browseProblems"
+        @toggle="onProblemToggle(problem, $event)"
       >
         <summary><bdi>{{ languageText(problem, 'title') }}</bdi></summary>
         <LessonText v-if="problem.body" :text="languageText(problem, 'body')" :problem-id="problem.id" />
-        <article v-for="(step, stepIndex) in problem.steps" :key="step.id">
+        <article v-for="(step, stepIndex) in problem.steps" :key="step.id"
+          @focusin="selectHelpStep(problem, step)" @click="selectHelpStep(problem, step)">
         <div class="step-main">
         <p class="step-index" dir="auto">{{ locale === 'fa' ? 'گام' : 'Step' }} {{ (stepIndex + 1).toLocaleString(locale) }} / {{ problem.steps.length.toLocaleString(locale) }}</p>
         <form
@@ -316,41 +374,54 @@ onMounted(initialize)
         <PracticeStep v-if="results[step.id]?.correct === false"
           :key="step.id" :problem-id="problem.id" :locale="locale" />
         </div>
-        <div class="step-tools">
-        <div v-if="step.has_help" class="step-help">
+        </article>
+        <footer v-if="problem.source || problem.license" class="attribution">
+          <span>{{ locale === 'fa' ? 'منبع تمرین' : 'Source' }}</span>
+          <template v-for="entry in [problem.source, problem.license].filter(Boolean).map(attribution)" :key="entry.label">
+            <a v-if="entry.url" :href="entry.url" dir="auto">{{ entry.label }}</a>
+            <bdi v-else>{{ entry.label }}</bdi>
+          </template>
+        </footer>
+      </details>
+        <div v-if="helpStep" :key="helpContextKey" class="floating-tools" @keydown.esc.stop="openTool && closeTool()">
+        <p id="help-credit" class="visually-hidden">{{ t.helpCredit }}</p>
+        <div v-if="helpStep.has_help" class="step-help">
           <button
-            class="tool-circle hint-launch" type="button" :disabled="busy" :aria-expanded="Boolean(help[step.id])"
-            :aria-label="help[step.id] ? t.hideHints : t.hints" :title="t.hints"
-            @click="help[step.id] ? delete help[step.id] : requestHelp(problem, step, 'list')"
+            class="tool-circle hint-launch" type="button" :disabled="busy" :aria-expanded="openTool === 'guide'"
+            :aria-label="t.hints" :title="t.helpCredit" aria-controls="floating-guide" aria-describedby="help-credit"
+            @click="toggleGuide"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M9 17c0-3-4-4-4-9a7 7 0 0 1 14 0c0 5-4 6-4 9zM10 20h4m-3 3h2"/>
             </svg>
           </button>
-          <div class="help-card" v-if="help[step.id]" @keydown.esc="delete help[step.id]">
-            <button type="button" @click="delete help[step.id]">{{ t.hideHints }}</button>
+          <div id="floating-guide" class="help-card" v-if="openTool === 'guide'">
+            <button type="button" @click="closeTool">{{ t.hideHints }}</button>
             <h3>{{ t.hints }}</h3>
-            <LessonText :text="languageText(step, 'title')" :problem-id="problem.id" />
+            <LessonText :text="languageText(helpStep, 'title')" :problem-id="helpProblem.id" />
             <p>{{ t.helpCredit }}</p>
-            <div v-for="(item, index) in help[step.id]" :key="item.id">
+            <p v-if="busy && !help[helpStep.id]" role="status">{{ t.loading }}</p>
+            <button v-if="!busy && !help[helpStep.id]" type="button"
+              @click="requestHelp(helpProblem, helpStep, 'start')">{{ t.retry }}</button>
+            <div v-for="(item, index) in help[helpStep.id]" :key="item.id">
               <button
                 v-if="!item.opened" type="button" :disabled="busy || !item.available"
-                @click="requestHelp(problem, step, 'open', item)"
+                @click="requestHelp(helpProblem, helpStep, 'open', item)"
               >{{ item.type === 'scaffold' ? t.scaffold : t.hint }} {{ (index + 1).toLocaleString(locale) }}</button>
               <template v-else>
                 <h3 dir="auto">{{ languageText(item, 'title') }}</h3>
-                <LessonText :id="'hint-prompt-' + item.id" :text="languageText(item, 'text')" :problem-id="problem.id" />
+                <LessonText :id="'hint-prompt-' + item.id" :text="languageText(item, 'text')" :problem-id="helpProblem.id" />
                 <ReadAloud
                   v-if="lesson.speech_available && item.translation_fa?.text"
                   :label="t.listenHint" :loading="t.loadingSpeech" :unavailable="t.speechUnavailable"
-                  :request="() => requestSpeech(problem, step, 'hint', item.id)"
+                  :request="() => requestSpeech(helpProblem, helpStep, 'hint', item.id)"
                 />
-                <form v-if="item.type === 'scaffold' && !item.completed" @submit.prevent="requestHelp(problem, step, 'answer', item)">
+                <form v-if="item.type === 'scaffold' && !item.completed" @submit.prevent="requestHelp(helpProblem, helpStep, 'answer', item)">
                   <fieldset v-if="item.choices.length">
                     <legend>{{ t.choose }}</legend>
                     <label v-for="(choice, choiceIndex) in item.choices" :key="choiceIndex" class="choice">
                       <input v-model="helpDrafts[item.id]" type="radio" :name="item.id" :value="choice">
-                      <LessonText :text="languageText(item, 'choices')?.[choiceIndex] ?? choice" :problem-id="problem.id" />
+                      <LessonText :text="languageText(item, 'choices')?.[choiceIndex] ?? choice" :problem-id="helpProblem.id" />
                     </label>
                   </fieldset>
                   <label v-else>{{ t.answer }} <input v-model="helpDrafts[item.id]" :aria-describedby="'hint-prompt-' + item.id" dir="auto" maxlength="200"></label>
@@ -363,20 +434,13 @@ onMounted(initialize)
           </div>
         </div>
         <TutorPanel
-          v-if="lesson.ai_available && step.gradable" :key="step.id + ':' + variant"
-          :problem-id="problem.id" :labels="t"
-          :request="(action, message) => requestTutor(problem, step, action, message)"
+          v-if="lesson.ai_available && helpStep.gradable"
+          :problem-id="helpProblem.id" :labels="t"
+          :prompt="languageText(helpStep, 'title')" :expanded="openTool === 'chat'"
+          @toggle="openTool === 'chat' ? closeTool() : openTool = 'chat'"
+          :request="(action, message) => requestTutor(helpProblem, helpStep, action, message)"
         />
         </div>
-        </article>
-        <footer v-if="problem.source || problem.license" class="attribution">
-          <span>{{ locale === 'fa' ? 'منبع تمرین' : 'Source' }}</span>
-          <template v-for="entry in [problem.source, problem.license].filter(Boolean).map(attribution)" :key="entry.label">
-            <a v-if="entry.url" :href="entry.url" dir="auto">{{ entry.label }}</a>
-            <bdi v-else>{{ entry.label }}</bdi>
-          </template>
-        </footer>
-      </details>
       <button
         v-if="!browseProblems && lesson.progress.next_problem_id && activeProblem !== lesson.progress.next_problem_id"
         :disabled="busy" @click="activeProblem = lesson.progress.next_problem_id"

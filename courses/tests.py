@@ -146,7 +146,12 @@ class StudentSessionTests(TestCase):
 
         self.assertNotContains(help_request(action="list"), "hundreds place")
         self.assertEqual(help_request(action="open", hint_id="h2").status_code, 400)
-        self.assertTrue(help_request(action="open", hint_id="h1").json()["hints"][1]["available"])
+        for _ in range(2):
+            started = help_request(action="start").json()["hints"]
+            self.assertTrue(started[0]["opened"])
+            self.assertTrue(started[1]["available"])
+            self.assertFalse(started[1]["opened"])
+        self.assertEqual(TutorEvent.objects.filter(kind=TutorEvent.Kind.HINT).count(), 1)
         self.assertNotContains(help_request(action="open", hint_id="h2"), "hintAnswer")
         self.assertFalse(help_request(action="answer", hint_id="h2", answer="5").json()["hints"][2]["available"])
         self.assertTrue(help_request(action="answer", hint_id="h2", answer="۶").json()["hints"][2]["available"])
@@ -216,6 +221,9 @@ class StudentSessionTests(TestCase):
             problems=[{"id": "p1", "steps": [{
                 "id": "s1", "stepTitle": "Round 23,658.", "stepAnswer": ["23700"],
                 "answerType": "arithmetic", "knowledgeComponents": ["rounding"],
+            }, {
+                "id": "s2", "stepTitle": "Round 14,209.", "stepAnswer": ["14200"],
+                "answerType": "arithmetic", "knowledgeComponents": ["rounding"],
             }]}],
         )
         self.client.force_login(student)
@@ -223,12 +231,13 @@ class StudentSessionTests(TestCase):
         lesson = self.client.get(path).json()
         self.assertTrue(lesson["ai_available"])
         scope = {"variant_token": lesson["problems"][0]["variant_token"], "step_id": "s1"}
-        request = scope | {"action": "hint", "request_id": str(uuid4())}
+        request = scope | {"action": "starter"}
         for _ in range(2):
             response = self.client.post(path + "tutor/", request, content_type="application/json")
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json()["turns"][0]["reply"], "به رقم دهگان توجه کنید.")
         reply.assert_called_once()
+        self.assertEqual(reply.call_args.args[0]["step"], "Round 23,658.")
         self.assertNotIn("23700", str(reply.call_args))
         self.assertNotIn("ai-student", str(reply.call_args))
         chat = scope | {"action": "chat", "request_id": str(uuid4()), "message": "چرا؟"}
@@ -236,6 +245,11 @@ class StudentSessionTests(TestCase):
         self.assertEqual(len(reply.call_args.args[1]), 2)
         self.assertEqual(TutorTurn.objects.count(), 2)
         self.assertEqual(TutorEvent.objects.filter(kind=TutorEvent.Kind.AI_CHAT).count(), 1)
+        self.assertEqual(self.client.post(path + "tutor/", request, content_type="application/json").status_code, 200)
+        self.assertEqual(reply.call_count, 2)
+        self.assertEqual(self.client.post(path + "tutor/", request | {"step_id": "s2"}, content_type="application/json").status_code, 200)
+        self.assertEqual(reply.call_args.args[0]["step"], "Round 14,209.")
+        self.assertEqual(TutorTurn.objects.count(), 3)
         result = self.client.post(path + "attempts/", scope | {
             "request_id": str(uuid4()), "answer": "23700",
         }, content_type="application/json").json()

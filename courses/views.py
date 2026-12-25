@@ -1,6 +1,7 @@
 import json
 from datetime import timedelta
 from hashlib import sha256
+from uuid import NAMESPACE_URL, uuid5
 
 from django.contrib.auth import authenticate, login, logout
 from django.core import signing
@@ -286,7 +287,7 @@ def submit_attempt(request, course_slug, source_id):
 
 
 class HelpRequest(StepRequest):
-    action = serializers.ChoiceField(choices=["list", "open", "answer"])
+    action = serializers.ChoiceField(choices=["list", "start", "open", "answer"])
     hint_id = serializers.CharField(max_length=100, required=False)
     answer = serializers.CharField(max_length=200, required=False)
 
@@ -304,12 +305,18 @@ def step_help(request, course_slug, source_id):
     completed = set(progress.completed if progress else [])
     original_opened, original_completed = opened.copy(), completed.copy()
     correct = None
-    if data["action"] != "list":
+    action = data["action"]
+    hint = None
+    if action == "start" and not opened:
+        hint = next((item for item in pathway if not item.get("dependencies")), None)
+        action = "open"
+    elif action in ("open", "answer"):
         hint = next((item for item in pathway if item["id"] == data.get("hint_id")), None)
         if hint is None or not set(hint.get("dependencies") or []) <= completed:
             raise ValidationError({"hint_id": "This hint is unavailable."})
+    if hint is not None:
         hint_id = hint["id"]
-        if data["action"] == "open":
+        if action == "open":
             opened.add(hint_id)
             if hint.get("type") != "scaffold":
                 completed.add(hint_id)
@@ -362,12 +369,12 @@ def step_help(request, course_slug, source_id):
 
 
 class TutorRequest(StepRequest):
-    action = serializers.ChoiceField(choices=["history", "hint", "chat"])
+    action = serializers.ChoiceField(choices=["history", "starter", "hint", "chat"])
     request_id = serializers.UUIDField(required=False)
     message = serializers.CharField(max_length=1000, required=False)
 
     def validate(self, data):
-        if data["action"] != "history" and not data.get("request_id"):
+        if data["action"] in ("hint", "chat") and not data.get("request_id"):
             raise ValidationError({"request_id": "Provide a request ID."})
         if data["action"] == "chat" and not data.get("message"):
             raise ValidationError({"message": "Enter a message."})
@@ -393,11 +400,22 @@ def tutor(request, course_slug, source_id):
         lesson, step, _, variables, scope = resolve_step(request, course_slug, source_id, data)
         if action == "history":
             return Response({"turns": recent_tutor_turns(scope, 12)})
+        if action == "starter":
+            turns = recent_tutor_turns(scope, 12)
+            if turns:
+                return Response({"turns": turns})
+            # A stable ID prevents reopening a panel from generating duplicate hints.
+            request_id = uuid5(NAMESPACE_URL, json.dumps([
+                "pyoautor-starter", scope["enrollment"].pk, lesson.pk,
+                scope["problem_id"], scope["step_id"], scope["variant"], scope["version"],
+            ]))
+            action = "hint"
+        else:
+            request_id = data["request_id"]
         if not ai.provider_ready():
             return unavailable_tutor()
         message = data.get("message", "") if action == "chat" else ""
         enrollment = scope["enrollment"]
-        request_id = data["request_id"]
         existing = TutorTurn.objects.filter(enrollment=enrollment, request_id=request_id).first()
         if existing:
             if (
