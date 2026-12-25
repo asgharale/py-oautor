@@ -61,9 +61,14 @@ TIME_ZONE = "Asia/Tehran"
 USE_TZ = True
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
-PYOAUTOR_AI_KEY = os.environ.get("OPENAI_API_KEY", "")
-PYOAUTOR_AI_MODEL = os.environ.get("PYOAUTOR_AI_MODEL", "")
-PYOAUTOR_AI_BASE_URL = os.environ.get("PYOAUTOR_AI_BASE_URL", "https://api.openai.com/v1")
+if os.environ.get("TOAPI_KEY"):
+    PYOAUTOR_AI_KEY = os.environ["TOAPI_KEY"]
+    PYOAUTOR_AI_MODEL = os.environ.get("TOAPI_MODEL", "gpt-4.1-mini-official")
+    PYOAUTOR_AI_BASE_URL = "https://api.toapis.com/v1"
+else:
+    PYOAUTOR_AI_KEY = os.environ.get("OPENAI_API_KEY", "")
+    PYOAUTOR_AI_MODEL = os.environ.get("PYOAUTOR_AI_MODEL", "")
+    PYOAUTOR_AI_BASE_URL = os.environ.get("PYOAUTOR_AI_BASE_URL", "https://api.openai.com/v1")
 PYOAUTOR_TTS_MODEL = os.environ.get("PYOAUTOR_TTS_MODEL", "")
 PYOAUTOR_CANVAS = {
     name: os.environ.get("PYOAUTOR_CANVAS_" + name.upper(), "")

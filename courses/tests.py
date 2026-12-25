@@ -291,6 +291,23 @@ class StudentSessionTests(TestCase):
         self.assertEqual([original_choice(seed, 12) for seed in ("phase4", "42", "abc", "")], [7, 3, 6, 7])
 
 
+class TutorBudgetTests(TestCase):
+    @override_settings(PYOAUTOR_AI_KEY="test-key", PYOAUTOR_AI_MODEL="gpt-4.1-mini-official",
+                       PYOAUTOR_AI_BASE_URL="https://api.toapis.com/v1")
+    @patch("courses.ai.build_opener")
+    def test_completion_budget(self, opener):
+        from .ai import reply
+
+        request = opener.return_value.open
+        request.return_value.__enter__.return_value.read.return_value = json.dumps({
+            "choices": [{"message": {"content": "به رقم دهگان توجه کنید."}}],
+        }).encode()
+        self.assertEqual(reply({}, [], "چرا؟"), "به رقم دهگان توجه کنید.")
+        sent = request.call_args.args[0]
+        self.assertEqual(sent.full_url, "https://api.toapis.com/v1/chat/completions")
+        self.assertEqual(json.loads(sent.data)["max_completion_tokens"], 400)
+
+
 class DashboardTests(TestCase):
     def test_staff_permissions_filters_and_corrected_grades(self):
         staff = get_user_model().objects.create_user("teacher", is_staff=True)

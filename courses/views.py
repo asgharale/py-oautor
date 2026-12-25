@@ -420,7 +420,7 @@ def tutor(request, course_slug, source_id):
         ).exists():
             return Response({"detail": "The tutor is already answering."}, status=409)
         turn = TutorTurn.objects.create(**scope, kind=action, message=message, request_id=request_id)
-        history = recent_tutor_turns(scope, 5) if action == "chat" else []
+        history = recent_tutor_turns(scope, 2) if action == "chat" else []
         problem = next(item for item in lesson.problems if item["id"] == scope["problem_id"])
         if lesson.source_id == persian.LESSON:
             title, body = persian.display_problem(problem)
