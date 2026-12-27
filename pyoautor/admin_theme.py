@@ -12,8 +12,8 @@ def navigation_item(title, icon, url, *permissions):
 
 
 UNFOLD = {
-    "SITE_TITLE": "پایوتور",
-    "SITE_HEADER": "مدیریت پایوتور",
+    "SITE_TITLE": "رویش",
+    "SITE_HEADER": "مدیریت رویش",
     "SITE_SYMBOL": "functions",
     "BORDER_RADIUS": lambda request: "0.65rem",
     "STYLES": [lambda request: static("courses/staff.css")],

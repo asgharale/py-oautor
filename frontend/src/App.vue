@@ -17,6 +17,7 @@ const languageText = (item, key) => (locale.value === 'fa' ? item.translation_fa
 const percent = computed(() => new Intl.NumberFormat(locale.value, { style: 'percent' }))
 watchEffect(() => {
   document.documentElement.lang = locale.value
+  document.title = locale.value === 'fa' ? 'رویش' : 'Royesh'
   document.documentElement.dir = locale.value === 'fa' ? 'rtl' : 'ltr'
   localStorage.setItem('pyoautor-language', locale.value)
 })
@@ -326,7 +327,7 @@ onMounted(initialize)
   <a class="skip-link" href="#main-content">{{ t.skip }}</a>
   <main id="main-content" tabindex="-1" :aria-busy="navigating">
     <header>
-      <RouterLink class="brand" :to="{ name: 'learn' }" dir="ltr"><span class="brand-mark" aria-hidden="true">π</span>PyOAutor</RouterLink>
+      <RouterLink class="brand" :to="{ name: 'learn' }"><span class="brand-mark" aria-hidden="true">π</span>{{ locale === 'fa' ? 'رویش' : 'Royesh' }}</RouterLink>
       <div class="header-actions">
         <label class="theme-picker">
           <span class="visually-hidden">{{ t.theme }}</span>

@@ -27,7 +27,7 @@ curl -fsS --retry 5 --retry-connrefused -o /dev/null -H 'Host: balochat.ir' http
 install -m 644 frontend/dist/index.html /var/www/pyoautor/index.html.next
 mv /var/www/pyoautor/index.html.next /var/www/pyoautor/index.html
 systemctl is-active pyoautor
-sh scripts/check-balochat-routes.sh
+sh scripts/check-balochat-routes.sh Royesh
 sh scripts/check-balochat-assets.sh
 for host in balochat.ir www.balochat.ir; do
     curl -fsS --max-time 12 -o /dev/null "https://$host/assets/static/unfold/css/styles.css"

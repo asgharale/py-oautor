@@ -16,8 +16,8 @@ from .admin_authoring import LessonAdmin
 from .models import Course, Enrollment, ExperimentAssignment, Lesson, LessonExperiment, TutorEvent
 
 
-admin.site.site_header = "مدیریت پایوتور"
-admin.site.site_title = "پایوتور"
+admin.site.site_header = "مدیریت رویش"
+admin.site.site_title = "رویش"
 admin.site.index_title = "مدیریت آموزش"
 admin.site.index_template = "courses/admin_home.html"
 
