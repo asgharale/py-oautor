@@ -1,0 +1,37 @@
+{% extends "courses/staff_base.html" %}
+{% block workspace %}
+<nav>
+  <a href="{% url 'admin:courses_teachingcycle_changelist' %}">چرخه‌های کلاس</a>
+  <a href="{% url 'admin:courses_teachingcycle_change' cycle.pk %}">تنظیمات چرخه</a>
+  <a href="{% url 'admin:teaching_template' %}">دانلود الگوی بانک سؤال</a>
+</nav>
+<p>کلاس {{ cycle.course }} · {{ cycle.bank|length }} سؤال</p>
+{% if editable %}
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}{{ form.as_div }}
+  <input type="submit" value="بارگذاری بانک سؤال">
+</form>
+<p>پس از فعال‌سازی، زمان‌ها و بانک سؤال ثابت می‌مانند تا مقایسهٔ آزمون‌ها معتبر بماند.</p>
+{% endif %}
+{% for student, rows in students %}
+<details>
+  <summary>{{ student.get_full_name|default:student.username }} · <bdi>{{ student.username }}</bdi></summary>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>مهارت</th><th>پیش‌آزمون</th><th>وضعیت اولیه</th><th>تمرین‌ها</th><th>تسلط برآوردی BKT</th><th>پس‌آزمون</th><th>تغییر (واحد درصد)</th></tr></thead>
+    <tbody>{% for row in rows %}
+      <tr>
+        <td>{{ row.name }}</td>
+        <td>{{ row.pre.right }} درست از {{ row.pre.total }} · {{ row.pre.answered }} پاسخ</td>
+        <td>{{ row.status }}</td><td>{{ row.practice }}</td><td>{{ row.mastery }}٪</td>
+        <td>{{ row.post.right }} درست از {{ row.post.total }} · {{ row.post.answered }} پاسخ</td>
+        <td>{{ row.gain|default_if_none:"—" }}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table>
+  </div>
+</details>
+{% empty %}
+<p>برای مشاهدهٔ گزارش، بانک سؤال را بارگذاری و دانش‌آموزان را در کلاس ثبت‌نام کنید.</p>
+{% endfor %}
+{% endblock %}

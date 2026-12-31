@@ -13,6 +13,7 @@ from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationFo
 
 from .adaptive import lesson_progress
 from .admin_authoring import LessonAdmin
+from . import admin_teaching
 from .models import Course, Enrollment, ExperimentAssignment, Lesson, LessonExperiment, TutorEvent
 
 

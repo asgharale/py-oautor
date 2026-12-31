@@ -61,7 +61,18 @@ Django Admin uses Persian and right-to-left layout. Staff with the appropriate v
 
 To run an A/B experiment, create two lessons in the same course. In Django Admin, select the two lessons and the B allocation percentage, enable the experiment, and share its common lesson link. The existing course enrollment controls access. Each student's first access to the common link saves their branch, which remains stable if the allocation percentage changes. The alternate branch is hidden from the course list while the experiment is active.
 
+## Class assessments and targeted practice
+
+1. Create a course for the class and enroll the students. Use a separate course when two classes need separate rosters.
+2. In the Django admin, open **آزمون و تمرین کلاس** and create a learning cycle. Set the opening times for the pretest, practice, and posttest and the closing time for the posttest. Use the same cycle for both weeks.
+3. Open the cycle's workspace and download the CSV template. Enter one question per row. Use `pre`, `practice`, or `post` in the `phase` column, and use the exact same skill name each time you tag the same skill. Use `arithmetic` for mathematical equivalence and `string` for fixed text. Keep pretest and posttest items distinct and comparable in difficulty, and give them the same number of questions per skill. A cycle accepts up to 3,000 rows, including all three phases.
+4. Upload the bank and activate the cycle. Students open **آزمون و تمرین کلاس** on the course page. The current phase follows the schedule. The pretest and posttest record first submissions without hints or item-level feedback. Practice shows the next unseen question for the skill with the lowest estimated BKT mastery and offers feedback and an authored hint when supplied. A practice answer submitted after opening a hint is recorded but is excluded from BKT evidence.
+5. In the cycle workspace, open a student's report to see the first-test diagnosis, practice activity, estimated mastery, and the change in test scores per skill. The change appears after the student finishes both sets for that skill. The report labels a skill only after at least two pretest answers and uses thresholds of 80% for a strength and below 60% for a practice priority. These are classroom indicators based on the submitted questions.
+
+The existing AI drafting and review tools can help teachers prepare questions. To use those questions in a cycle, review them and add them to its CSV. The cycle selects from this bank with BKT.
+
 ## Balochat production routes
+
 
 PyOAutor serves the root of `balochat.ir` and `www.balochat.ir`. Copylover uses `/copylover/` on both hosts and is routed by `/etc/nginx/snippets/copylover-balochat.conf`. Keep that include in the enabled Balochat site file. After checking out the reviewed release under `/opt/pyoautor`, run `sh scripts/deploy-balochat.sh <short-revision>`. It updates PyOAutor's own service and static files and checks both sites before and after deployment.
 

@@ -33,6 +33,8 @@ UNFOLD = {
                                 "auth.add_user", "courses.add_enrollment"),
                 navigation_item("درس‌ها و تمرین‌ها", "menu_book", "admin:courses_lesson_changelist",
                                 "courses.view_lesson"),
+                navigation_item("آزمون و تمرین کلاس", "assignment", "admin:courses_teachingcycle_changelist",
+                                "courses.view_teachingcycle"),
                 navigation_item("ساخت درس با هوش مصنوعی", "auto_awesome", "admin:lesson_generate_batch",
                                 "courses.add_lesson", "courses.change_lesson"),
                 navigation_item("گزارش یادگیری", "monitoring", "dashboard",

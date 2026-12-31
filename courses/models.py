@@ -30,6 +30,44 @@ class Enrollment(models.Model):
         ]
 
 
+class TeachingCycle(models.Model):
+    course = models.ForeignKey(Course, verbose_name="کلاس (دوره)", on_delete=models.PROTECT)
+    title = models.CharField("عنوان", max_length=200)
+    pretest_at = models.DateTimeField("شروع پیش‌آزمون")
+    practice_at = models.DateTimeField("شروع تمرین")
+    posttest_at = models.DateTimeField("شروع پس‌آزمون")
+    ends_at = models.DateTimeField("پایان پس‌آزمون")
+    published = models.BooleanField("فعال", default=False)
+    bank = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        verbose_name = "چرخهٔ یادگیری کلاس"
+        verbose_name_plural = "چرخه‌های یادگیری کلاس"
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        super().clean()
+        dates = [self.pretest_at, self.practice_at, self.posttest_at, self.ends_at]
+        if all(dates) and any(a >= b for a, b in zip(dates, dates[1:])):
+            raise ValidationError("زمان‌ها باید به ترتیب پیش‌آزمون، تمرین، پس‌آزمون و پایان باشند.")
+        if self.published and not self.bank:
+            raise ValidationError("پیش از فعال کردن چرخه، بانک سؤال را بارگذاری کنید.")
+
+
+class TeachingProgress(models.Model):
+    cycle = models.ForeignKey(TeachingCycle, on_delete=models.CASCADE, related_name="records")
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    responses = models.JSONField(default=list)
+    hinted = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["cycle", "student"], name="unique_teaching_cycle_student"),
+        ]
+
+
 class Lesson(models.Model):
     course = models.ForeignKey(Course, related_name="lessons", on_delete=models.CASCADE)
     source_id = models.CharField(max_length=100)

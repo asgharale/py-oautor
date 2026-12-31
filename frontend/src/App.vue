@@ -6,6 +6,7 @@ import { localizeError, messages } from './locales'
 import PracticeStep from './PracticeStep.vue'
 import LessonText from './LessonText.vue'
 const TutorPanel = defineAsyncComponent(() => import('./TutorPanel.vue'))
+const TeachingCycles = defineAsyncComponent(() => import('./TeachingCycles.vue'))
 import ReadAloud from './ReadAloud.vue'
 const locale = ref(localStorage.getItem('pyoautor-language') === 'en' ? 'en' : 'fa')
 const route = useRoute()
@@ -373,6 +374,7 @@ onMounted(initialize)
     <section v-else-if="session?.username && !lesson" class="catalog">
       <RouterLink class="back-link" :to="{ name: 'learn' }">{{ t.allCourses }}</RouterLink>
       <h1 dir="auto">{{ languageText(course, 'title') }}</h1>
+      <TeachingCycles :key="course.slug" :slug="course.slug" :csrf="session.csrfToken" />
       <p v-if="busy" role="status">{{ t.loading }}</p>
       <p v-if="!lessons.length && !busy">{{ t.noLessons }}</p>
       <ul class="lesson-grid">

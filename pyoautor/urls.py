@@ -5,6 +5,7 @@ from courses import views
 from courses import canvas
 from courses.dashboard import dashboard
 from courses import admin_students
+from courses import teaching
 
 urlpatterns = [
     path("api/canvas/login/", canvas.initiate),
@@ -18,6 +19,8 @@ urlpatterns = [
     path("api/session/login/", views.sign_in),
     path("api/session/logout/", views.sign_out),
     path("api/courses/", views.CourseList.as_view()),
+    path("api/courses/<slug:slug>/teaching/", teaching.cycle_list),
+    path("api/courses/<slug:slug>/teaching/<int:cycle_id>/", teaching.cycle_work),
     path("api/courses/<slug:course_slug>/lessons/", views.LessonList.as_view()),
     path("api/courses/<slug:course_slug>/lessons/<str:source_id>/", views.LessonDetail.as_view()),
     path("api/courses/<slug:course_slug>/lessons/<str:source_id>/attempts/", views.submit_attempt),
