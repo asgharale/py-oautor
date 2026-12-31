@@ -73,11 +73,15 @@ class TeachingWorkflowTests(TestCase):
 
         self.client.force_login(staff)
         report = self.client.get(workspace)
+        self.assertEqual([(row["before"], row["after"], row["learners"]) for row in report.context["chart"]],
+                         [(50, 100, 2), (50, 100, 2)])
+        self.assertContains(report, 'id="pre-1" min="0" max="100" value="50"')
         self.assertContains(report, "نقطهٔ قوت")
         self.assertContains(report, "نیازمند تمرین")
         self.assertContains(report, "<td>100</td>", html=True)
         self.assertContains(report, "<td>0</td>", html=True)
         filtered = self.client.get(workspace, {"q": "first"})
+        self.assertEqual(filtered.context["chart"], report.context["chart"])
         self.assertContains(filtered, "<bdi>first</bdi>", html=True)
         self.assertNotContains(filtered, "<bdi>second</bdi>", html=True)
         self.assertEqual(self.client.post(workspace, {"bank": SimpleUploadedFile("bank.csv", template.content)}).status_code, 403)

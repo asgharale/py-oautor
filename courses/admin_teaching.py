@@ -155,17 +155,18 @@ class TeachingCycleAdmin(ModelAdmin):
         query = request.GET.get("q", "").strip()[:100]
         counts = Counter(item["phase"] for item in cycle.bank)
         active_count = enrollments.filter(student__is_active=True).count()
+        comparisons = {}
         if cycle.published and cycle.bank:
             for enrollment in enrollments.select_related("student").order_by("student__first_name", "student__username"):
                 student = enrollment.student
-                if query.casefold() not in f"{student.get_full_name()} {student.get_username()}".casefold():
-                    continue
                 skills = analyze(cycle, progress.get(enrollment.student_id, []))
                 rows = []
                 for name, result in skills.items():
                     pre, post = result["pre"], result["post"]
                     complete = pre["answered"] == pre["total"] and post["answered"] == post["total"]
                     gain = round(100 * (post["right"] - pre["right"]) / pre["total"]) if complete else None
+                    if complete:
+                        comparisons.setdefault(name, []).append((pre["right"], post["right"], pre["total"]))
                     ratio = pre["right"] / pre["answered"] if pre["answered"] else 0
                     if pre["answered"] < 2:
                         status = "شواهد ناکافی"
@@ -175,12 +176,23 @@ class TeachingCycleAdmin(ModelAdmin):
                         status = "نیازمند تمرین"
                     else:
                         status = "در حال پیشرفت"
-                    rows.append({"name": name, "gain": gain, "status": status, **result,
+                    rows.append({"name": name, "gain": gain, "status": status, "status_tone": (
+                                     "low" if status == "نیازمند تمرین" else
+                                     "high" if status == "نقطهٔ قوت" else "neutral"), **result,
                                  "mastery": round(result["mastery"] * 100)})
-                students.append((student, rows))
+                if query.casefold() in f"{student.get_full_name()} {student.get_username()}".casefold():
+                    students.append((student, rows))
+        chart = []
+        for name, scores in comparisons.items():
+            before, after, total = map(sum, zip(*scores))
+            chart.append({
+                "name": name, "before": round(100 * before / total), "after": round(100 * after / total),
+                "gain": round(100 * (after - before) / total), "learners": len(scores),
+            })
         return TemplateResponse(request, "courses/teaching_workspace.html", {
             **self.admin_site.each_context(request), "title": cycle.title, "cycle": cycle,
             "form": form, "editable": editable, "students": students, "query": query,
             "phase": self.stage(cycle), "active_count": active_count,
+            "chart": chart,
             "counts": [(PHASE_LABELS[name], counts[name]) for name in ("pre", "practice", "post")],
         })

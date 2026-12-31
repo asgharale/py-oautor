@@ -63,3 +63,56 @@ html[dir="rtl"] #nav-sidebar ol a > .material-symbols-outlined {
 .staff-workspace .errorlist { color: light-dark(#9b211d, #ffb4ab); }
 .staff-workspace .helptext { display: block; margin-block-start: .25rem; }
 .staff-workspace ul:not(.stats, .errorlist) { list-style: disc; padding-inline-start: 1.3rem; }
+
+.teaching-heading, .teaching-card, .teaching-metrics > div {
+    border: 1px solid var(--hairline-color);
+    border-radius: 1rem;
+    padding: clamp(.9rem, 2vw, 1.5rem);
+    background: var(--staff-input);
+}
+.teaching-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    background: light-dark(#ecf8f3, #16332f);
+}
+.teaching-heading h2, .teaching-card > h2:first-child { margin-block-start: 0; }
+.teaching-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: .75rem;
+    margin-block: 1rem;
+}
+.teaching-metrics > div { border-block-start: 3px solid var(--color-primary-500); }
+.teaching-metrics dd { margin: 0; font-size: 1.65rem; font-weight: 700; }
+.teaching-metrics dd small { font-size: .82rem; font-weight: normal; }
+.teaching-badge {
+    display: inline-block;
+    white-space: nowrap;
+    border-radius: 1rem;
+    padding: .15rem .7rem;
+    font-weight: 700;
+    background: var(--darkened-bg);
+}
+.teaching-badge.high { background: light-dark(#d8f2e8, #244a3d); color: light-dark(#145647, #b3ebd5); }
+.teaching-badge.low { background: light-dark(#feeed8, #493526); color: light-dark(#814609, #ffd5a2); }
+.teaching-chart {
+    margin: .9rem 0 0;
+    padding: .85rem;
+    border: 1px solid var(--hairline-color);
+    border-radius: .75rem;
+    background: var(--darkened-bg);
+}
+.teaching-chart figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1rem; margin-block-end: .45rem; }
+.teaching-bar { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 3rem; align-items: center; gap: .55rem; }
+.teaching-bar label { margin: 0; }
+.teaching-bar meter { width: 100%; height: 1rem; }
+.teaching-bar meter::-webkit-meter-bar { background: var(--hairline-color); border: 0; border-radius: .5rem; }
+.teaching-bar .before { --bar-color: light-dark(#405b9b, #9db5fb); }
+.teaching-bar .after { --bar-color: light-dark(#176e60, #75d0b4); }
+.teaching-bar meter::-webkit-meter-optimum-value { background: var(--bar-color); border-radius: .5rem; }
+.teaching-bar meter::-moz-meter-bar { background: var(--bar-color); border-radius: .5rem; }
+.teaching-student { margin-block-start: .75rem; padding: .65rem .85rem; border: 1px solid var(--hairline-color); border-radius: .7rem; }
+.teaching-student summary { cursor: pointer; font-weight: 700; }
