@@ -33,8 +33,9 @@ class TeachingWorkflowTests(TestCase):
         self.assertRedirects(self.client.post(workspace, {"bank": upload}), workspace)
         cycle.refresh_from_db()
         self.assertEqual(len(cycle.bank), 12)
-        cycle.published = True
-        cycle.save(update_fields=["published"])
+        self.assertRedirects(self.client.post(workspace, {"action": "publish"}), workspace)
+        cycle.refresh_from_db()
+        self.assertTrue(cycle.published)
         url = f"/api/courses/{course.slug}/teaching/{cycle.pk}/"
         self.client.force_login(outsider)
         self.assertEqual(self.client.get(url).status_code, 404)
@@ -76,6 +77,9 @@ class TeachingWorkflowTests(TestCase):
         self.assertContains(report, "نیازمند تمرین")
         self.assertContains(report, "<td>100</td>", html=True)
         self.assertContains(report, "<td>0</td>", html=True)
+        filtered = self.client.get(workspace, {"q": "first"})
+        self.assertContains(filtered, "<bdi>first</bdi>", html=True)
+        self.assertNotContains(filtered, "<bdi>second</bdi>", html=True)
         self.assertEqual(self.client.post(workspace, {"bank": SimpleUploadedFile("bank.csv", template.content)}).status_code, 403)
 
     def test_import_rejects_mismatched_skills(self):

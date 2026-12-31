@@ -3,16 +3,53 @@
 <nav>
   <a href="{% url 'admin:courses_teachingcycle_changelist' %}">چرخه‌های کلاس</a>
   <a href="{% url 'admin:courses_teachingcycle_change' cycle.pk %}">تنظیمات چرخه</a>
-  <a href="{% url 'admin:teaching_template' %}">دانلود الگوی بانک سؤال</a>
 </nav>
-<p>کلاس {{ cycle.course }} · {{ cycle.bank|length }} سؤال</p>
+<p>{{ cycle.course }} · {{ phase }} · {{ active_count }} دانش‌آموز فعال</p>
+<ul class="stats">
+  {% for label, count in counts %}<li>{{ label }} <strong>{{ count }}</strong> سؤال</li>{% endfor %}
+</ul>
 {% if editable %}
-<form method="post" enctype="multipart/form-data">
-  {% csrf_token %}{{ form.as_div }}
-  <input type="submit" value="بارگذاری بانک سؤال">
-</form>
-<p>پس از فعال‌سازی، زمان‌ها و بانک سؤال ثابت می‌مانند تا مقایسهٔ آزمون‌ها معتبر بماند.</p>
+<section>
+  <h2>۱. سؤال‌ها را وارد کنید</h2>
+  <p>فایل نمونهٔ دنبالهٔ حسابی و هندسی را در اکسل باز کنید. سؤال‌های خودتان را در همان ستون‌ها بنویسید و فایل را با قالب CSV UTF-8 ذخیره کنید. برای هر مهارت، تعداد سؤال‌های دو آزمون برابر باشد و چند تمرین جداگانه هم داشته باشد.</p>
+  <a class="button" href="{% url 'admin:teaching_template' %}">دانلود فایل نمونه</a>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}{{ form.as_div }}
+    <input type="submit" name="action" value="ذخیرهٔ فایل سؤال‌ها">
+  </form>
+</section>
+<section>
+  <h2>۲. زمان‌بندی و فهرست کلاس را بررسی کنید</h2>
+  <ul>
+    <li>پیش‌آزمون {{ cycle.pretest_at|date:"Y/m/d H:i" }}</li>
+    <li>تمرین {{ cycle.practice_at|date:"Y/m/d H:i" }}</li>
+    <li>پس‌آزمون {{ cycle.posttest_at|date:"Y/m/d H:i" }}</li>
+    <li>پایان {{ cycle.ends_at|date:"Y/m/d H:i" }}</li>
+  </ul>
+  <p>زمان‌ها به وقت تهران‌اند.</p>
+  {% if perms.courses.add_enrollment %}
+  <a href="{% url 'admin:courses_enrollment_add' %}?course={{ cycle.course_id }}">افزودن دانش‌آموز به کلاس</a>
+  {% endif %}
+</section>
+<section>
+  <h2>۳. برای کلاس فعال کنید</h2>
+  {% if cycle.bank and active_count %}
+  <p>پس از فعال‌سازی، زمان‌ها و سؤال‌ها برای این نوبت ثابت می‌مانند.</p>
+  <form method="post">
+    {% csrf_token %}
+    <button class="button" type="submit" name="action" value="publish">فعال‌سازی برای دانش‌آموزان</button>
+  </form>
+  {% else %}<p>اول فایل سؤال‌ها و دست‌کم یک دانش‌آموز فعال به کلاس اضافه کنید.</p>{% endif %}
+</section>
 {% endif %}
+{% if cycle.published %}
+<h2>گزارش دانش‌آموزان</h2>
+<p>تمرین‌ها بر اساس برآورد BKT از مهارتی شروع می‌شوند که دانش‌آموز در آن به تمرین بیشتری نیاز دارد.</p>
+<form method="get">
+  <label for="student-query">جست‌وجوی نام دانش‌آموز</label>
+  <input id="student-query" name="q" value="{{ query }}">
+  <input type="submit" value="جست‌وجو">
+</form>
 {% for student, rows in students %}
 <details>
   <summary>{{ student.get_full_name|default:student.username }} · <bdi>{{ student.username }}</bdi></summary>
@@ -32,6 +69,7 @@
   </div>
 </details>
 {% empty %}
-<p>برای مشاهدهٔ گزارش، بانک سؤال را بارگذاری و دانش‌آموزان را در کلاس ثبت‌نام کنید.</p>
+<p>دانش‌آموزی برای نمایش پیدا نشد.</p>
 {% endfor %}
+{% endif %}
 {% endblock %}

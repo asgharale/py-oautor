@@ -1,4 +1,6 @@
 import csv
+from collections import Counter
+from datetime import timedelta
 
 from django import forms
 from django.contrib import admin, messages
@@ -8,24 +10,43 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
+from django.utils import timezone
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin
 
 from .models import TeachingCycle
-from .teaching import CSV_FIELDS, analyze, import_bank
+from .teaching import CSV_FIELDS, CSV_PHASE_ALIASES, analyze, current_phase, import_bank
+
+
+PHASE_LABELS = {
+    "waiting": "در انتظار پیش‌آزمون", "pre": "پیش‌آزمون", "practice": "تمرین شخصی",
+    "post": "پس‌آزمون", "finished": "پایان‌یافته",
+}
 
 
 class BankForm(forms.Form):
-    bank = forms.FileField(label="بانک سؤال CSV")
+    bank = forms.FileField(label="فایل سؤال‌ها", widget=forms.ClearableFileInput(attrs={"accept": ".csv,text/csv"}))
 
 
 @admin.register(TeachingCycle)
 class TeachingCycleAdmin(ModelAdmin):
-    fields = ("course", "title", "pretest_at", "practice_at", "posttest_at", "ends_at", "published", "tools")
-    list_display = ("title", "course", "pretest_at", "published", "tools")
+    fields = ("course", "title", "pretest_at", "practice_at", "posttest_at", "ends_at", "tools")
+    list_display = ("title", "course", "stage", "tools")
     list_filter = ("published", "course")
     list_select_related = ("course",)
     actions = None
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        instructions = {
+            "course": "دوره‌ای را انتخاب کنید که دانش‌آموزان کلاس در آن ثبت‌نام شده‌اند.",
+            "practice_at": "در این زمان پیش‌آزمون بسته می‌شود و تمرین شخصی شروع می‌شود.",
+            "posttest_at": "در این زمان تمرین بسته می‌شود و آزمون دوم شروع می‌شود.",
+        }
+        for field, instruction in instructions.items():
+            if field in form.base_fields:
+                form.base_fields[field].help_text = instruction
+        return form
 
     def get_readonly_fields(self, request, obj=None):
         return self.fields if obj and obj.published else ("tools",)
@@ -33,12 +54,29 @@ class TeachingCycleAdmin(ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return super().has_delete_permission(request, obj) and not (obj and obj.published)
 
+    def get_changeform_initial_data(self, request):
+        tomorrow = timezone.localtime().replace(hour=8, minute=0, second=0, microsecond=0) + timedelta(days=1)
+        return super().get_changeform_initial_data(request) | {
+            "pretest_at": tomorrow, "practice_at": tomorrow + timedelta(days=1),
+            "posttest_at": tomorrow + timedelta(days=7), "ends_at": tomorrow + timedelta(days=8),
+        }
+
+    def response_add(self, request, obj, post_url_continue=None):
+        if "_save" in request.POST and "_popup" not in request.POST:
+            messages.success(request, "چرخه ذخیره شد. حالا فایل سؤال‌ها را وارد کنید.")
+            return redirect("admin:teaching_workspace", obj.pk)
+        return super().response_add(request, obj, post_url_continue)
+
+    @admin.display(description="مرحله")
+    def stage(self, obj):
+        return PHASE_LABELS[current_phase(obj, timezone.now())] if obj.published else "پیش‌نویس"
+
     @admin.display(description="بانک سؤال و گزارش")
     def tools(self, obj):
         if not obj or not obj.pk:
             return "ابتدا چرخه را ذخیره کنید."
-        return format_html('<a href="{}">باز کردن ({})</a>',
-                           reverse("admin:teaching_workspace", args=[obj.pk]), len(obj.bank))
+        return format_html('<a href="{}">{}</a>', reverse("admin:teaching_workspace", args=[obj.pk]),
+                           "دیدن گزارش" if obj.published else "ادامهٔ آماده‌سازی")
 
     def get_urls(self):
         return [
@@ -53,7 +91,7 @@ class TeachingCycleAdmin(ModelAdmin):
         response["Content-Disposition"] = 'attachment; filename="royesh-teaching-bank.csv"'
         writer = csv.writer(response)
         writer.writerow(CSV_FIELDS)
-        writer.writerows([
+        examples = [
             ["pre", "اختلاف مشترک", "در دنبالهٔ ۲، ۵، ۸ اختلاف مشترک چند است؟", "3", "", "arithmetic"],
             ["pre", "اختلاف مشترک", "در دنبالهٔ ۱۱، ۹، ۷ اختلاف مشترک چند است؟", "-2", "", "arithmetic"],
             ["pre", "نسبت مشترک", "نسبت مشترک دنبالهٔ ۲، ۶، ۱۸ را پیدا کنید.", "3", "", "arithmetic"],
@@ -70,7 +108,10 @@ class TeachingCycleAdmin(ModelAdmin):
             ["post", "اختلاف مشترک", "در دنبالهٔ ۱۹، ۱۶، ۱۳ اختلاف مشترک چند است؟", "-3", "", "arithmetic"],
             ["post", "نسبت مشترک", "نسبت مشترک دنبالهٔ ۴، ۲۰، ۱۰۰ را پیدا کنید.", "5", "", "arithmetic"],
             ["post", "نسبت مشترک", "نسبت مشترک دنبالهٔ ۲۵، ۵، ۱ را پیدا کنید.", "1/5", "", "arithmetic"],
-        ])
+        ]
+        phase_names = {code: label for label, code in CSV_PHASE_ALIASES.items()}
+        writer.writerows([phase_names[phase], skill, question, answer, hint, "ریاضی"]
+                         for phase, skill, question, answer, hint, _ in examples)
         return response
 
     def workspace(self, request, pk):
@@ -79,9 +120,24 @@ class TeachingCycleAdmin(ModelAdmin):
             raise PermissionDenied
         editable = self.has_change_permission(request, cycle) and not cycle.published
         form = BankForm(request.POST or None, request.FILES or None)
+        enrollments = cycle.course.enrollments.filter(student__is_staff=False, student__is_superuser=False)
         if request.method == "POST":
             if not editable:
                 raise PermissionDenied
+            if request.POST.get("action") == "publish":
+                with transaction.atomic():
+                    locked = TeachingCycle.objects.select_for_update().get(pk=pk)
+                    if locked.published:
+                        raise PermissionDenied
+                    if not locked.bank or not enrollments.filter(student__is_active=True).exists():
+                        messages.error(request, "برای شروع، فایل سؤال‌ها را وارد کنید و حداقل یک دانش‌آموز فعال در کلاس داشته باشید.")
+                    elif locked.ends_at <= timezone.now():
+                        messages.error(request, "زمان پایان آزمون گذشته است. زمان‌بندی را اصلاح کنید.")
+                    else:
+                        locked.published = True
+                        locked.save(update_fields=["published"])
+                        messages.success(request, "چرخه برای دانش‌آموزان فعال شد.")
+                return redirect("admin:teaching_workspace", pk)
             if form.is_valid():
                 try:
                     bank = import_bank(form.cleaned_data["bank"])
@@ -96,8 +152,14 @@ class TeachingCycleAdmin(ModelAdmin):
                     return redirect("admin:teaching_workspace", pk)
         progress = {record.student_id: record.responses for record in cycle.records.all()}
         students = []
-        if cycle.bank:
-            for enrollment in cycle.course.enrollments.filter(student__is_staff=False).select_related("student"):
+        query = request.GET.get("q", "").strip()[:100]
+        counts = Counter(item["phase"] for item in cycle.bank)
+        active_count = enrollments.filter(student__is_active=True).count()
+        if cycle.published and cycle.bank:
+            for enrollment in enrollments.select_related("student").order_by("student__first_name", "student__username"):
+                student = enrollment.student
+                if query.casefold() not in f"{student.get_full_name()} {student.get_username()}".casefold():
+                    continue
                 skills = analyze(cycle, progress.get(enrollment.student_id, []))
                 rows = []
                 for name, result in skills.items():
@@ -115,8 +177,10 @@ class TeachingCycleAdmin(ModelAdmin):
                         status = "در حال پیشرفت"
                     rows.append({"name": name, "gain": gain, "status": status, **result,
                                  "mastery": round(result["mastery"] * 100)})
-                students.append((enrollment.student, rows))
+                students.append((student, rows))
         return TemplateResponse(request, "courses/teaching_workspace.html", {
             **self.admin_site.each_context(request), "title": cycle.title, "cycle": cycle,
-            "form": form, "editable": editable, "students": students,
+            "form": form, "editable": editable, "students": students, "query": query,
+            "phase": self.stage(cycle), "active_count": active_count,
+            "counts": [(PHASE_LABELS[name], counts[name]) for name in ("pre", "practice", "post")],
         })

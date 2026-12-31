@@ -18,6 +18,8 @@ from .models import Enrollment, TeachingCycle, TeachingProgress
 
 PHASES = ("pre", "practice", "post")
 CSV_FIELDS = ("phase", "skill", "question", "answer", "hint", "grading")
+CSV_PHASE_ALIASES = {"پیش‌آزمون": "pre", "تمرین": "practice", "پس‌آزمون": "post"}
+CSV_GRADING_ALIASES = {"ریاضی": "arithmetic", "متنی": "string"}
 
 
 def import_bank(upload):
@@ -31,6 +33,8 @@ def import_bank(upload):
         counts = {name: Counter() for name in PHASES}
         for row in rows:
             data = {key: (row.get(key) or "").strip() for key in CSV_FIELDS}
+            data["phase"] = CSV_PHASE_ALIASES.get(data["phase"], data["phase"])
+            data["grading"] = CSV_GRADING_ALIASES.get(data["grading"], data["grading"])
             phase, skill, prompt, answer, hint, grading = (data[key] for key in CSV_FIELDS)
             if (None in row or not skill or not prompt or not answer or len(skill) > 100 or len(prompt) > 1200
                     or len(answer) > 200 or len(hint) > 700 or phase not in PHASES

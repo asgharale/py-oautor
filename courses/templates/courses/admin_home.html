@@ -1,6 +1,9 @@
 {% extends "admin/index.html" %}
 {% block content %}
 <nav class="staff-quick-links" aria-label="پیوندهای مدیریت">
+{% if perms.courses.view_teachingcycle %}
+<a class="button" href="{% url 'admin:courses_teachingcycle_changelist' %}">آزمون و تمرین کلاس</a>
+{% endif %}
 {% if perms.auth.view_user and perms.courses.view_attempt and perms.courses.view_enrollment %}
 <a class="button" href="{% url 'staff_students' %}">دانش‌آموزان و تحلیل عملکرد</a>
 {% endif %}
