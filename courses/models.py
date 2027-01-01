@@ -34,7 +34,7 @@ class TeachingCycle(models.Model):
     course = models.ForeignKey(Course, verbose_name="کلاس (دوره)", on_delete=models.PROTECT)
     title = models.CharField("عنوان", max_length=200)
     pretest_at = models.DateTimeField("شروع پیش‌آزمون")
-    practice_at = models.DateTimeField("شروع تمرین")
+    practice_at = models.DateTimeField("شروع تمرین گروهی", null=True, blank=True)
     posttest_at = models.DateTimeField("شروع پس‌آزمون")
     ends_at = models.DateTimeField("پایان پس‌آزمون")
     published = models.BooleanField("فعال", default=False)
@@ -49,7 +49,9 @@ class TeachingCycle(models.Model):
 
     def clean(self):
         super().clean()
-        dates = [self.pretest_at, self.practice_at, self.posttest_at, self.ends_at]
+        dates = [self.pretest_at, self.posttest_at, self.ends_at]
+        if self.practice_at:
+            dates.insert(1, self.practice_at)
         if all(dates) and any(a >= b for a, b in zip(dates, dates[1:])):
             raise ValidationError("زمان‌ها باید به ترتیب پیش‌آزمون، تمرین، پس‌آزمون و پایان باشند.")
         if self.published and not self.bank:

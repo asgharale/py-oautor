@@ -363,6 +363,7 @@ onMounted(initialize)
       <ul v-else-if="courses.length" class="course-grid">
         <li v-for="course in courses" :key="course.slug">
           <RouterLink :to="coursePage(course.slug)" class="catalog-link">
+            <span v-if="course.has_cycles" class="lesson-tag">{{ locale === 'fa' ? 'آزمون، نتیجه و تمرین روزانه' : 'Tests, results and daily practice' }}</span>
             <h2 dir="auto">{{ languageText(course, 'title') }}</h2>
             <p v-if="course.description" dir="auto">{{ course.description }}</p>
           </RouterLink>
@@ -376,7 +377,7 @@ onMounted(initialize)
       <h1 dir="auto">{{ languageText(course, 'title') }}</h1>
       <TeachingCycles :key="course.slug" :slug="course.slug" :csrf="session.csrfToken" />
       <p v-if="busy" role="status">{{ t.loading }}</p>
-      <p v-if="!lessons.length && !busy">{{ t.noLessons }}</p>
+      <p v-if="!lessons.length && !busy && !course.has_cycles">{{ t.noLessons }}</p>
       <ul class="lesson-grid">
         <li v-for="item in lessons" :key="item.source_id">
           <RouterLink class="catalog-link" :to="lessonPage(item.source_id)">

@@ -19,6 +19,7 @@ from .models import Enrollment, TeachingCycle, TeachingProgress
 
 PHASES = ("pre", "practice", "post")
 DAILY_LIMIT = 3
+MASTERY_THRESHOLD = .95
 CSV_FIELDS = ("phase", "skill", "question", "answer", "hint", "grading")
 CSV_PHASE_ALIASES = {"پیش‌آزمون": "pre", "تمرین": "practice", "پس‌آزمون": "post"}
 CSV_GRADING_ALIASES = {"ریاضی": "arithmetic", "متنی": "string"}
@@ -57,7 +58,9 @@ def import_bank(upload):
 def current_phase(cycle, now):
     if now < cycle.pretest_at:
         return "waiting"
-    if now < cycle.practice_at:
+    if not cycle.practice_at and now < cycle.posttest_at:
+        return "individual"
+    if cycle.practice_at and now < cycle.practice_at:
         return "pre"
     if now < cycle.posttest_at:
         return "practice"
@@ -92,39 +95,61 @@ def analyze(cycle, responses):
     return skills
 
 
-def next_item(cycle, phase, responses, skills):
+def needs_practice(result):
+    pre = result["pre"]
+    return pre["right"] < pre["answered"]
+
+
+def practice_plan(skills, options):
+    # Keep the original target set even after mastery. A student who has
+    # mastered all targets gets a single spaced review on subsequent days.
+    weak = {name for name, result in skills.items() if needs_practice(result)}
+    assessed = {name for name, result in skills.items() if result["pre"]["answered"]}
+    targets = weak or assessed
+    pending = {name for name in targets if skills[name]["mastery"] < MASTERY_THRESHOLD}
+    review = not weak or not pending
+    eligible = targets if review else pending
+    item = min(
+        (item for item in options if item["skill"] in eligible),
+        key=lambda item: (skills[item["skill"]]["mastery"], skills[item["skill"]]["practice"]),
+        default=None,
+    )
+    return item, review
+
+
+def public_state(cycle, responses, now, *, skills=None):
+    phase = current_phase(cycle, now)
+    if skills is None:
+        skills = analyze(cycle, responses)
+    pre_complete = all(s["pre"]["answered"] == s["pre"]["total"] for s in skills.values())
+    if phase == "individual":
+        phase = "practice" if pre_complete else "pre"
     answered = {entry["id"] for entry in responses}
     options = (item for item in cycle.bank if item["phase"] == phase and item["id"] not in answered)
+    review = False
     if phase == "practice":
-        # Do not silently substitute a strong topic when the weak topic runs out.
-        weak = {name for name, result in skills.items()
-                if result["pre"]["right"] < result["pre"]["answered"]}
-        return min(
-            (item for item in options if skills[item["skill"]]["mastery"] < .95
-             and (not weak or item["skill"] in weak)),
-            key=lambda item: skills[item["skill"]]["mastery"], default=None,
-        )
-    return next(options, None)
-
-
-def public_state(cycle, responses, now):
-    phase = current_phase(cycle, now)
-    skills = analyze(cycle, responses)
-    item = next_item(cycle, phase, responses, skills)
+        item, review = practice_plan(skills, options)
+    else:
+        item = next(options, None)
     today = timezone.localdate(now).isoformat()
     done = sum(entry.get("practice_day") == today for entry in responses)
-    daily_complete = phase == "practice" and done >= DAILY_LIMIT and item is not None
+    limit = max(1, done) if review else DAILY_LIMIT
+    daily_complete = phase == "practice" and done >= limit and item is not None
     if daily_complete:
         item = None
-    pre_complete = all(s["pre"]["answered"] == s["pre"]["total"] for s in skills.values())
     diagnosis = []
+    post_complete = all(s["post"]["answered"] == s["post"]["total"] for s in skills.values())
     if pre_complete or phase in ("practice", "post", "finished"):
         for name, result in skills.items():
             pre = result["pre"]
             status = "ارزیابی نشده"
             if pre["answered"]:
-                status = "نیاز به تمرین" if pre["right"] < pre["answered"] else "پاسخ‌های درست"
-            diagnosis.append({"name": name, "right": pre["right"], "answered": pre["answered"], "status": status})
+                status = "نیاز به تمرین" if needs_practice(result) else "پاسخ‌های درست"
+            diagnosis.append({
+                "name": name, "right": pre["right"], "answered": pre["answered"], "status": status,
+                "total": pre["total"], "post_right": result["post"]["right"] if post_complete else None,
+                "mastered": result["mastery"] >= MASTERY_THRESHOLD,
+            })
         diagnosis.sort(key=lambda row: row["status"] != "نیاز به تمرین")
     next_at = None
     if phase == "waiting":
@@ -139,8 +164,10 @@ def public_state(cycle, responses, now):
     question = {"id": item["id"], "text": item["question"], "skill": item["skill"]} if item else None
     return {
         "phase": phase, "question": question,
-        "diagnosis": diagnosis, "daily_done": done, "daily_limit": DAILY_LIMIT,
-        "daily_complete": daily_complete, "next_at": next_at,
+        "diagnosis": diagnosis, "daily_done": done, "daily_limit": limit, "review": review,
+        "daily_complete": daily_complete, "next_at": next_at, "server_time": now,
+        "next_phase": ("pre" if phase == "waiting" else "practice" if next_at < cycle.posttest_at else "post")
+                      if next_at else None,
         "hint_available": bool(phase == "practice" and item and item["hint"]),
         "completed": sum(skill[phase]["answered"] for skill in skills.values()) if phase in ("pre", "post") else None,
         "total": sum(skill[phase]["total"] for skill in skills.values()) if phase in ("pre", "post") else None,
@@ -165,7 +192,7 @@ class TeachingAction(serializers.Serializer):
 @api_view(["GET", "POST"])
 @transaction.atomic
 def cycle_work(request, slug, cycle_id):
-    enrollments = Enrollment.objects.select_for_update() if request.method == "POST" else Enrollment.objects
+    enrollments = Enrollment.objects.select_for_update(of=("self",)) if request.method == "POST" else Enrollment.objects
     enrollment = get_object_or_404(enrollments, course__slug=slug, student=request.user)
     cycle = get_object_or_404(TeachingCycle, pk=cycle_id, course=enrollment.course, published=True)
     record = cycle.records.filter(student=request.user).first()

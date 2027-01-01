@@ -6,6 +6,7 @@ from uuid import NAMESPACE_URL, uuid5
 from django.contrib.auth import authenticate, login, logout
 from django.core import signing
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404
 from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
@@ -22,7 +23,7 @@ from . import ai, persian, tts
 from .adaptive import lesson_progress
 from .assessment import choose_variables, grade_answer, substitute
 from .experiments import assigned_lesson
-from .models import Attempt, Course, Enrollment, Lesson, LessonExperiment, StepHelp, TutorEvent, TutorTurn
+from .models import Attempt, Course, Enrollment, Lesson, LessonExperiment, StepHelp, TeachingCycle, TutorEvent, TutorTurn
 
 
 def session_response(request):
@@ -66,10 +67,11 @@ def sign_out(request):
 
 class CourseSerializer(serializers.ModelSerializer):
     title_fa = serializers.SerializerMethodField()
+    has_cycles = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Course
-        fields = ["slug", "title", "description", "title_fa"]
+        fields = ["slug", "title", "description", "title_fa", "has_cycles"]
 
     def get_title_fa(self, course):
         return "جبر مقدماتی اوپن‌استکس" if course.title == "OpenStax: Elementary Algebra" else None
@@ -79,7 +81,10 @@ class CourseList(generics.ListAPIView):
     serializer_class = CourseSerializer
 
     def get_queryset(self):
-        return Course.objects.filter(enrollments__student=self.request.user).order_by("title", "slug")
+        cycles = TeachingCycle.objects.filter(course=OuterRef("pk"), published=True)
+        return Course.objects.filter(enrollments__student=self.request.user).annotate(
+            has_cycles=Exists(cycles),
+        ).order_by("title", "slug")
 
 
 class LessonSummarySerializer(serializers.ModelSerializer):

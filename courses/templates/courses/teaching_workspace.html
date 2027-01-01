@@ -14,16 +14,23 @@
 {% if practice_counts %}
 <section class="teaching-card">
   <h2>تمرین‌های بانک سؤال به تفکیک مهارت</h2>
-  <p>رویش روزانه تا ۳ تمرین تازه از مهارت‌های هدف می‌دهد. برای هر مهارت، سؤال‌های تمرینی جداگانه وارد کنید.</p>
+  <p>برای هر روز و هر مهارت تا ۳ سؤال تازه لازم است. پس از تسلط بر همهٔ مهارت‌های هدف، روزی یک سؤال مرور داده می‌شود. سؤال تکراری نمایش داده نمی‌شود.</p>
   <ul>{% for skill, count in practice_counts %}<li>{{ skill }} · {{ count }} تمرین</li>{% endfor %}</ul>
 </section>
 {% endif %}
 {% if editable %}
 <section class="teaching-card">
   <h2>۱. سؤال‌ها را وارد کنید</h2>
+  {% if not cycle.bank %}
+  <form method="post">
+    {% csrf_token %}
+    <p>اختلاف مشترک، واسطهٔ حسابی و نسبت مشترک · ۶ سؤال پیش‌آزمون، ۶۳ تمرین راهنمادار و ۶ سؤال پس‌آزمون</p>
+    <button class="button" type="submit" name="action" value="sequences">استفاده از بانک آمادهٔ دنباله‌ها</button>
+  </form>
+  {% endif %}
   <p>فایل نمونهٔ دنبالهٔ حسابی و هندسی را در اکسل باز کنید. سؤال‌های خودتان را در همان ستون‌ها بنویسید و فایل را با قالب CSV UTF-8 ذخیره کنید. برای هر مهارت، تعداد سؤال‌های دو آزمون برابر باشد و چند تمرین جداگانه هم داشته باشد.</p>
   <a class="button" href="{% url 'admin:teaching_template' %}">دانلود فایل نمونه</a>
-  <a href="{% url 'admin:teaching_sequences' %}">نمونهٔ واسطهٔ حسابی با ۱۸ تمرین</a>
+  <a href="{% url 'admin:teaching_sequences' %}">دانلود بانک یک‌هفته‌ای دنباله‌ها با واسطهٔ حسابی (۷۵ سؤال)</a>
   <form method="post" enctype="multipart/form-data">
     {% csrf_token %}{{ form.as_div }}
     <input type="submit" name="action" value="ذخیرهٔ فایل سؤال‌ها">
@@ -33,7 +40,7 @@
   <h2>۲. زمان‌بندی و فهرست کلاس را بررسی کنید</h2>
   <ul>
     <li>پیش‌آزمون {{ cycle.pretest_at|date:"Y/m/d H:i" }}</li>
-    <li>تمرین {{ cycle.practice_at|date:"Y/m/d H:i" }}</li>
+    <li>تمرین {% if cycle.practice_at %}{{ cycle.practice_at|date:"Y/m/d H:i" }}{% else %}بلافاصله پس از تکمیل پیش‌آزمون هر دانش‌آموز{% endif %}</li>
     <li>پس‌آزمون {{ cycle.posttest_at|date:"Y/m/d H:i" }}</li>
     <li>پایان {{ cycle.ends_at|date:"Y/m/d H:i" }}</li>
   </ul>
@@ -75,15 +82,22 @@
 </section>
 <section class="teaching-card">
 <h2>گزارش دانش‌آموزان</h2>
-<p>تمرین‌ها بر اساس برآورد BKT از مهارتی شروع می‌شوند که دانش‌آموز در آن به تمرین بیشتری نیاز دارد.</p>
+<p>هر مهارتی که در پیش‌آزمون پاسخ اشتباه داشته باشد، وارد برنامهٔ تمرین می‌شود. اولویت با کمترین تسلط برآوردی BKT است. پاسخ با راهنما بر تسلط اثر ندارد. آستانهٔ تسلط ۹۵٪ است.</p>
 <form method="get">
   <label for="student-query">جست‌وجوی نام دانش‌آموز</label>
   <input id="student-query" name="q" value="{{ query }}">
   <input type="submit" value="جست‌وجو">
 </form>
-{% for student, rows in students %}
+{% for student, rows, plan in students %}
 <details class="teaching-student">
   <summary>{{ student.get_full_name|default:student.username }} · <bdi>{{ student.username }}</bdi></summary>
+  {% if plan.phase == "practice" %}
+    <p>پاسخ‌های امروز · {{ plan.daily_done }} —
+      {% if plan.question %}{% if plan.review %}مرور{% else %}تمرین{% endif %} بعدی · <strong>{{ plan.question.skill }}</strong>
+      {% elif plan.daily_complete %}تمرین امروز تمام شد.
+      {% else %}تمرینی در دسترس نیست. پاسخ‌های پیش‌آزمون و موجودی بانک را بررسی کنید.{% endif %}
+    </p>
+  {% elif plan.phase == "pre" %}<p>پیش‌آزمون · {{ plan.completed }} پاسخ از {{ plan.total }}</p>{% endif %}
   <div class="table-wrap">
   <table>
     <thead><tr><th>مهارت</th><th>پیش‌آزمون</th><th>وضعیت اولیه</th><th>تمرین‌ها</th><th>تسلط برآوردی BKT</th><th>پس‌آزمون</th><th>تغییر (واحد درصد)</th></tr></thead>

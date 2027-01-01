@@ -5,6 +5,7 @@ from datetime import timedelta
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -15,10 +16,12 @@ from django.utils.html import format_html
 from unfold.admin import ModelAdmin
 
 from .models import TeachingCycle
-from .teaching import CSV_FIELDS, CSV_PHASE_ALIASES, analyze, current_phase, import_bank
+from .sequences import sequence_csv
+from .teaching import CSV_FIELDS, CSV_PHASE_ALIASES, analyze, current_phase, import_bank, needs_practice, public_state
 
 
 PHASE_LABELS = {
+    "individual": "پیش‌آزمون و تمرین فردی",
     "waiting": "در انتظار پیش‌آزمون", "pre": "پیش‌آزمون", "practice": "تمرین شخصی",
     "post": "پس‌آزمون", "finished": "پایان‌یافته",
 }
@@ -40,7 +43,7 @@ class TeachingCycleAdmin(ModelAdmin):
         form = super().get_form(request, obj, **kwargs)
         instructions = {
             "course": "دوره‌ای را انتخاب کنید که دانش‌آموزان کلاس در آن ثبت‌نام شده‌اند.",
-            "practice_at": "در این زمان پیش‌آزمون بسته می‌شود و تمرین شخصی شروع می‌شود.",
+            "practice_at": "خالی بگذارید تا هر دانش‌آموز بلافاصله بعد از پیش‌آزمون تمرین کند. با تعیین زمان، پیش‌آزمون برای همه در همان ساعت بسته و تمرین آغاز می‌شود.",
             "posttest_at": "در این زمان تمرین بسته می‌شود و آزمون دوم شروع می‌شود.",
         }
         for field, instruction in instructions.items():
@@ -57,7 +60,7 @@ class TeachingCycleAdmin(ModelAdmin):
     def get_changeform_initial_data(self, request):
         tomorrow = timezone.localtime().replace(hour=8, minute=0, second=0, microsecond=0) + timedelta(days=1)
         return super().get_changeform_initial_data(request) | {
-            "pretest_at": tomorrow, "practice_at": tomorrow + timedelta(days=1),
+            "pretest_at": tomorrow,
             "posttest_at": tomorrow + timedelta(days=7), "ends_at": tomorrow + timedelta(days=8),
         }
 
@@ -88,18 +91,8 @@ class TeachingCycleAdmin(ModelAdmin):
     def sequences(self, request):
         if not self.has_view_or_change_permission(request):
             raise PermissionDenied
-        response = HttpResponse("\ufeff", content_type="text/csv; charset=utf-8")
+        response = HttpResponse(sequence_csv(), content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = 'attachment; filename="royesh-sequences.csv"'
-        writer = csv.writer(response)
-        writer.writerow(CSV_FIELDS)
-        for index in range(22):
-            phase = "پیش‌آزمون" if index < 2 else "پس‌آزمون" if index >= 20 else "تمرین"
-            first = 2 * index + 1
-            gap = 2 + index % 5
-            last = first + 2 * gap
-            hint = "دو عدد را جمع کنید و حاصل را بر ۲ تقسیم کنید." if phase == "تمرین" else ""
-            writer.writerow([phase, "واسطهٔ حسابی", f"واسطهٔ حسابی بین {first} و {last} را پیدا کنید.",
-                             first + gap, hint, "ریاضی"])
         return response
 
     def template(self, request):
@@ -142,6 +135,14 @@ class TeachingCycleAdmin(ModelAdmin):
         if request.method == "POST":
             if not editable:
                 raise PermissionDenied
+            if request.POST.get("action") == "sequences":
+                bank = import_bank(ContentFile(sequence_csv()))
+                updated = TeachingCycle.objects.filter(pk=pk, published=False, bank=[]).update(bank=bank)
+                if updated:
+                    messages.success(request, "بانک دنباله‌ها آماده است. زمان‌بندی و فهرست کلاس را بررسی کنید.")
+                else:
+                    messages.error(request, "بانک سؤال قبلی حفظ شد. صفحه را دوباره بررسی کنید.")
+                return redirect("admin:teaching_workspace", pk)
             if request.POST.get("action") == "publish":
                 with transaction.atomic():
                     locked = TeachingCycle.objects.select_for_update().get(pk=pk)
@@ -175,10 +176,12 @@ class TeachingCycleAdmin(ModelAdmin):
         practice_counts = Counter(item["skill"] for item in cycle.bank if item["phase"] == "practice")
         active_count = enrollments.filter(student__is_active=True).count()
         comparisons = {}
+        now = timezone.now()
         if cycle.published and cycle.bank:
             for enrollment in enrollments.select_related("student").order_by("student__first_name", "student__username"):
                 student = enrollment.student
-                skills = analyze(cycle, progress.get(enrollment.student_id, []))
+                responses = progress.get(enrollment.student_id, [])
+                skills = analyze(cycle, responses)
                 rows = []
                 for name, result in skills.items():
                     pre, post = result["pre"], result["post"]
@@ -186,22 +189,20 @@ class TeachingCycleAdmin(ModelAdmin):
                     gain = round(100 * (post["right"] - pre["right"]) / pre["total"]) if complete else None
                     if complete:
                         comparisons.setdefault(name, []).append((pre["right"], post["right"], pre["total"]))
-                    ratio = pre["right"] / pre["answered"] if pre["answered"] else 0
-                    if pre["answered"] < 2:
-                        status = "شواهد ناکافی"
-                    elif ratio >= .8:
-                        status = "نقطهٔ قوت"
-                    elif ratio < .6:
+                    if needs_practice(result):
                         status = "نیازمند تمرین"
+                    elif pre["answered"] < 2 or pre["answered"] < pre["total"]:
+                        status = "شواهد ناکافی"
                     else:
-                        status = "در حال پیشرفت"
+                        status = "نقطهٔ قوت"
                     rows.append({"name": name, "gain": gain, "status": status, "available": practice_counts[name],
                                  "status_tone": (
                                      "low" if status == "نیازمند تمرین" else
                                      "high" if status == "نقطهٔ قوت" else "neutral"), **result,
                                  "mastery": round(result["mastery"] * 100)})
                 if query.casefold() in f"{student.get_full_name()} {student.get_username()}".casefold():
-                    students.append((student, rows))
+                    plan = public_state(cycle, responses, now, skills=skills)
+                    students.append((student, rows, plan))
         chart = []
         for name, scores in comparisons.items():
             before, after, total = map(sum, zip(*scores))
