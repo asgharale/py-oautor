@@ -16,6 +16,8 @@ const labels = {
   pre: 'پیش‌آزمون', practice: 'تمرین شخصی', post: 'پس‌آزمون',
   waiting: 'هنوز پیش‌آزمون آغاز نشده است.', finished: 'چرخه به پایان رسید.',
 }
+const date = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'medium', timeStyle: 'short' })
+const number = value => value.toLocaleString('fa-IR')
 
 async function request(path, data) {
   const response = await fetch(endpoint() + path, data ? {
@@ -71,7 +73,11 @@ function showHint() {
   })
 }
 
-onMounted(() => run(async () => { cycles.value = await request('') }))
+onMounted(async () => {
+  await run(async () => { cycles.value = await request('') })
+  const active = cycles.value.filter(cycle => !['waiting', 'finished'].includes(cycle.phase))
+  if (active.length === 1) await open(active[0])
+})
 </script>
 
 <template>
@@ -80,21 +86,30 @@ onMounted(() => run(async () => { cycles.value = await request('') }))
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="!selected">
       <button v-for="cycle in cycles" :key="cycle.id" :disabled="busy" @click="open(cycle)">
-        {{ cycle.title }}
+        {{ cycle.title }} · {{ labels[cycle.phase] }}
       </button>
     </template>
     <template v-else>
-      <button type="button" :disabled="busy" @click="selected = null">چرخه‌های کلاس</button>
+      <button v-if="cycles.length > 1" type="button" :disabled="busy" @click="selected = null">همهٔ آزمون‌ها</button>
       <h3>{{ selected.title }}</h3>
       <p role="status">{{ labels[state.phase] }}</p>
+      <div v-if="state.diagnosis.length && !feedback" class="diagnosis">
+        <h4>نتیجهٔ پیش‌آزمون شما</h4>
+        <div v-for="row in state.diagnosis" :key="row.name" class="skill">
+          <strong>{{ row.name }}</strong>
+          <span :class="{ weak: row.status === 'نیاز به تمرین' }">{{ row.status }}</span>
+          <span v-if="row.answered">{{ number(row.right) }} پاسخ درست از {{ number(row.answered) }}</span>
+        </div>
+      </div>
+      <p v-if="state.phase === 'practice' && !feedback">تمرین امروز · {{ number(state.daily_done) }} از حداکثر {{ number(state.daily_limit) }} سؤال</p>
       <p v-if="state.total !== null">پاسخ‌های ثبت‌شده: {{ state.completed.toLocaleString('fa-IR') }} از {{ state.total.toLocaleString('fa-IR') }}</p>
       <div v-if="state.question">
-        <p>{{ state.question.skill }}</p>
+        <p class="target">{{ state.phase === 'practice' ? 'مهارت امروز' : 'مهارت' }} · {{ state.question.skill }}</p>
         <LessonText :text="state.question.text" problem-id="" />
         <template v-if="feedback">
           <p role="status">{{ feedback.feedback.correct ? 'درست است.' : 'پاسخ درست:' }}</p>
           <LessonText v-if="!feedback.feedback.correct" :text="feedback.feedback.answer" problem-id="" />
-          <button type="button" @click="changeQuestion(feedback)">تمرین بعدی</button>
+          <button type="button" @click="changeQuestion(feedback)">{{ feedback.question ? 'تمرین بعدی' : 'دیدن نتیجهٔ امروز' }}</button>
         </template>
         <template v-else>
           <form @submit.prevent="submit">
@@ -105,9 +120,11 @@ onMounted(() => run(async () => { cycles.value = await request('') }))
           <LessonText v-if="hint" :text="hint" problem-id="" />
         </template>
       </div>
+      <p v-else-if="state.daily_complete">تمرین‌های امروز را تمام کردید.</p>
       <p v-else-if="state.phase === 'practice'">فعلاً تمرین تازه‌ای برای مهارت‌های هدف باقی نمانده است.</p>
       <p v-else-if="state.phase === 'pre' || state.phase === 'post'">آزمون ثبت شد.</p>
-      <button type="button" :disabled="busy || !!feedback" @click="open(selected)">تازه‌سازی مرحله</button>
+      <p v-if="state.next_at">مرحلهٔ بعد · {{ date.format(new Date(state.next_at)) }} به وقت تهران</p>
+      <button v-if="!state.question || error" type="button" :disabled="busy || !!feedback" @click="open(selected)">به‌روزرسانی</button>
     </template>
   </div>
 </template>
@@ -117,4 +134,10 @@ onMounted(() => run(async () => { cycles.value = await request('') }))
 .teaching-cycles h2 { margin: 0 0 .75rem; }
 .teaching-cycles button { margin: .35rem 0 .35rem .5rem; }
 .teaching-cycles input { max-width: 24rem; }
+.diagnosis { margin-block: 1rem; padding: 1rem; background: var(--surface-soft); border-radius: .8rem; }
+.diagnosis h4 { margin: 0 0 .45rem; }
+.skill { display: flex; flex-wrap: wrap; gap: .35rem 1rem; align-items: center; padding-block: .4rem; }
+.skill span:last-child { margin-inline-start: auto; }
+.weak { color: var(--danger); font-weight: bold; }
+.target { color: var(--ink); font-weight: bold; }
 </style>

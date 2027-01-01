@@ -81,8 +81,26 @@ class TeachingCycleAdmin(ModelAdmin):
     def get_urls(self):
         return [
             path("template/", self.admin_site.admin_view(self.template), name="teaching_template"),
+            path("sequences/", self.admin_site.admin_view(self.sequences), name="teaching_sequences"),
             path("<int:pk>/workspace/", self.admin_site.admin_view(self.workspace), name="teaching_workspace"),
         ] + super().get_urls()
+
+    def sequences(self, request):
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied
+        response = HttpResponse("\ufeff", content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = 'attachment; filename="royesh-sequences.csv"'
+        writer = csv.writer(response)
+        writer.writerow(CSV_FIELDS)
+        for index in range(22):
+            phase = "پیش‌آزمون" if index < 2 else "پس‌آزمون" if index >= 20 else "تمرین"
+            first = 2 * index + 1
+            gap = 2 + index % 5
+            last = first + 2 * gap
+            hint = "دو عدد را جمع کنید و حاصل را بر ۲ تقسیم کنید." if phase == "تمرین" else ""
+            writer.writerow([phase, "واسطهٔ حسابی", f"واسطهٔ حسابی بین {first} و {last} را پیدا کنید.",
+                             first + gap, hint, "ریاضی"])
+        return response
 
     def template(self, request):
         if not self.has_view_or_change_permission(request):
@@ -154,6 +172,7 @@ class TeachingCycleAdmin(ModelAdmin):
         students = []
         query = request.GET.get("q", "").strip()[:100]
         counts = Counter(item["phase"] for item in cycle.bank)
+        practice_counts = Counter(item["skill"] for item in cycle.bank if item["phase"] == "practice")
         active_count = enrollments.filter(student__is_active=True).count()
         comparisons = {}
         if cycle.published and cycle.bank:
@@ -176,7 +195,8 @@ class TeachingCycleAdmin(ModelAdmin):
                         status = "نیازمند تمرین"
                     else:
                         status = "در حال پیشرفت"
-                    rows.append({"name": name, "gain": gain, "status": status, "status_tone": (
+                    rows.append({"name": name, "gain": gain, "status": status, "available": practice_counts[name],
+                                 "status_tone": (
                                      "low" if status == "نیازمند تمرین" else
                                      "high" if status == "نقطهٔ قوت" else "neutral"), **result,
                                  "mastery": round(result["mastery"] * 100)})
@@ -194,5 +214,6 @@ class TeachingCycleAdmin(ModelAdmin):
             "form": form, "editable": editable, "students": students, "query": query,
             "phase": self.stage(cycle), "active_count": active_count,
             "chart": chart,
+            "practice_counts": list(practice_counts.items()),
             "counts": [(PHASE_LABELS[name], counts[name]) for name in ("pre", "practice", "post")],
         })

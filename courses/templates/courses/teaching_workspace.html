@@ -11,11 +11,19 @@
 <dl class="teaching-metrics">
   {% for label, count in counts %}<div><dt>{{ label }}</dt><dd>{{ count }} <small>سؤال</small></dd></div>{% endfor %}
 </dl>
+{% if practice_counts %}
+<section class="teaching-card">
+  <h2>تمرین‌های بانک سؤال به تفکیک مهارت</h2>
+  <p>رویش روزانه تا ۳ تمرین تازه از مهارت‌های هدف می‌دهد. برای هر مهارت، سؤال‌های تمرینی جداگانه وارد کنید.</p>
+  <ul>{% for skill, count in practice_counts %}<li>{{ skill }} · {{ count }} تمرین</li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% if editable %}
 <section class="teaching-card">
   <h2>۱. سؤال‌ها را وارد کنید</h2>
   <p>فایل نمونهٔ دنبالهٔ حسابی و هندسی را در اکسل باز کنید. سؤال‌های خودتان را در همان ستون‌ها بنویسید و فایل را با قالب CSV UTF-8 ذخیره کنید. برای هر مهارت، تعداد سؤال‌های دو آزمون برابر باشد و چند تمرین جداگانه هم داشته باشد.</p>
   <a class="button" href="{% url 'admin:teaching_template' %}">دانلود فایل نمونه</a>
+  <a href="{% url 'admin:teaching_sequences' %}">نمونهٔ واسطهٔ حسابی با ۱۸ تمرین</a>
   <form method="post" enctype="multipart/form-data">
     {% csrf_token %}{{ form.as_div }}
     <input type="submit" name="action" value="ذخیرهٔ فایل سؤال‌ها">
@@ -83,7 +91,7 @@
       <tr>
         <td>{{ row.name }}</td>
         <td>{{ row.pre.right }} درست از {{ row.pre.total }} · {{ row.pre.answered }} پاسخ</td>
-        <td><span class="teaching-badge {{ row.status_tone }}">{{ row.status }}</span></td><td>{{ row.practice }}</td><td>{{ row.mastery }}٪</td>
+        <td><span class="teaching-badge {{ row.status_tone }}">{{ row.status }}</span></td><td>{{ row.practice }} از {{ row.available }}</td><td>{{ row.mastery }}٪</td>
         <td>{{ row.post.right }} درست از {{ row.post.total }} · {{ row.post.answered }} پاسخ</td>
         <td>{{ row.gain|default_if_none:"—" }}</td>
       </tr>

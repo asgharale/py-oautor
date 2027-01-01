@@ -29,6 +29,8 @@ class TeachingWorkflowTests(TestCase):
         self.client.force_login(staff)
         workspace = reverse("admin:teaching_workspace", args=[cycle.pk])
         template = self.client.get(reverse("admin:teaching_template"))
+        sequence = self.client.get(reverse("admin:teaching_sequences"))
+        self.assertEqual(len(import_bank(SimpleUploadedFile("means.csv", sequence.content))), 22)
         upload = SimpleUploadedFile("bank.csv", template.content)
         self.assertRedirects(self.client.post(workspace, {"bank": upload}), workspace)
         cycle.refresh_from_db()
@@ -90,3 +92,41 @@ class TeachingWorkflowTests(TestCase):
         upload = SimpleUploadedFile("bank.csv", b"phase,skill,question,answer,hint,grading\npre,a,2+2,4,,arithmetic")
         with self.assertRaises(ValidationError):
             import_bank(upload)
+
+    def test_daily_practice_for_arithmetic_means(self):
+        course = Course.objects.create(title="ریاضی", slug="math")
+        student = get_user_model().objects.create_user("daily")
+        Enrollment.objects.create(student=student, course=course)
+        self.client.force_login(student)
+        start = timezone.now()
+        rows = ["phase,skill,question,answer,hint,grading"]
+        for i in range(8):
+            phase = "pre" if i == 0 else "post" if i == 7 else "practice"
+            rows.append(f"{phase},واسطهٔ حسابی,میان {i} و {i+2},{i+1},,arithmetic")
+        bank = import_bank(SimpleUploadedFile("bank.csv", "\n".join(rows).encode()))
+        cycle = TeachingCycle.objects.create(
+            course=course, title="دنباله", published=True, bank=bank, pretest_at=start,
+            practice_at=start + timedelta(hours=1), posttest_at=start + timedelta(days=6),
+            ends_at=start + timedelta(days=7),
+        )
+        url = f"/api/courses/math/teaching/{cycle.pk}/"
+
+        def submit(number):
+            return self.client.post(url, {"question": number, "action": "answer", "answer": "0"},
+                                    content_type="application/json")
+
+        with patch("courses.teaching.timezone.now", return_value=start):
+            state = submit(1).json()
+            self.assertEqual(state["diagnosis"][0]["status"], "نیاز به تمرین")
+            self.assertEqual(state["next_at"], cycle.practice_at.isoformat().replace("+00:00", "Z"))
+        with patch("courses.teaching.timezone.now", return_value=start + timedelta(days=1)):
+            for number in (2, 3, 4):
+                state = submit(number).json()
+            self.assertTrue(state["daily_complete"])
+            self.assertIsNone(self.client.get(url).json()["question"])
+            self.assertEqual(submit(5).status_code, 400)
+        with patch("courses.teaching.timezone.now", return_value=start + timedelta(days=2)):
+            state = self.client.get(url).json()
+            self.assertEqual(state["daily_done"], 0)
+            self.assertEqual(state["question"]["id"], 5)
+            self.assertEqual(state["question"]["skill"], "واسطهٔ حسابی")

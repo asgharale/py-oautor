@@ -1,6 +1,7 @@
 import csv
 import io
 from collections import Counter
+from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -17,6 +18,7 @@ from .models import Enrollment, TeachingCycle, TeachingProgress
 
 
 PHASES = ("pre", "practice", "post")
+DAILY_LIMIT = 3
 CSV_FIELDS = ("phase", "skill", "question", "answer", "hint", "grading")
 CSV_PHASE_ALIASES = {"پیش‌آزمون": "pre", "تمرین": "practice", "پس‌آزمون": "post"}
 CSV_GRADING_ALIASES = {"ریاضی": "arithmetic", "متنی": "string"}
@@ -94,20 +96,51 @@ def next_item(cycle, phase, responses, skills):
     answered = {entry["id"] for entry in responses}
     options = (item for item in cycle.bank if item["phase"] == phase and item["id"] not in answered)
     if phase == "practice":
+        # Do not silently substitute a strong topic when the weak topic runs out.
+        weak = {name for name, result in skills.items()
+                if result["pre"]["right"] < result["pre"]["answered"]}
         return min(
-            (item for item in options if skills[item["skill"]]["mastery"] < .95),
+            (item for item in options if skills[item["skill"]]["mastery"] < .95
+             and (not weak or item["skill"] in weak)),
             key=lambda item: skills[item["skill"]]["mastery"], default=None,
         )
     return next(options, None)
 
 
-def public_state(cycle, responses):
-    phase = current_phase(cycle, timezone.now())
+def public_state(cycle, responses, now):
+    phase = current_phase(cycle, now)
     skills = analyze(cycle, responses)
     item = next_item(cycle, phase, responses, skills)
+    today = timezone.localdate(now).isoformat()
+    done = sum(entry.get("practice_day") == today for entry in responses)
+    daily_complete = phase == "practice" and done >= DAILY_LIMIT and item is not None
+    if daily_complete:
+        item = None
+    pre_complete = all(s["pre"]["answered"] == s["pre"]["total"] for s in skills.values())
+    diagnosis = []
+    if pre_complete or phase in ("practice", "post", "finished"):
+        for name, result in skills.items():
+            pre = result["pre"]
+            status = "ارزیابی نشده"
+            if pre["answered"]:
+                status = "نیاز به تمرین" if pre["right"] < pre["answered"] else "پاسخ‌های درست"
+            diagnosis.append({"name": name, "right": pre["right"], "answered": pre["answered"], "status": status})
+        diagnosis.sort(key=lambda row: row["status"] != "نیاز به تمرین")
+    next_at = None
+    if phase == "waiting":
+        next_at = cycle.pretest_at
+    elif phase == "pre" and not item:
+        next_at = cycle.practice_at
+    elif phase == "practice" and not item:
+        next_at = cycle.posttest_at
+        if daily_complete:
+            tomorrow = timezone.localtime(now).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            next_at = min(tomorrow, next_at)
     question = {"id": item["id"], "text": item["question"], "skill": item["skill"]} if item else None
     return {
         "phase": phase, "question": question,
+        "diagnosis": diagnosis, "daily_done": done, "daily_limit": DAILY_LIMIT,
+        "daily_complete": daily_complete, "next_at": next_at,
         "hint_available": bool(phase == "practice" and item and item["hint"]),
         "completed": sum(skill[phase]["answered"] for skill in skills.values()) if phase in ("pre", "post") else None,
         "total": sum(skill[phase]["total"] for skill in skills.values()) if phase in ("pre", "post") else None,
@@ -117,8 +150,10 @@ def public_state(cycle, responses):
 @api_view(["GET"])
 def cycle_list(request, slug):
     enrollment = get_object_or_404(Enrollment, course__slug=slug, student=request.user)
-    return Response(list(TeachingCycle.objects.filter(course=enrollment.course, published=True)
-                         .order_by("pretest_at", "pk").values("id", "title")))
+    now = timezone.now()
+    cycles = TeachingCycle.objects.filter(course=enrollment.course, published=True).order_by("-pretest_at", "-pk")
+    return Response([{"id": cycle.pk, "title": cycle.title, "phase": current_phase(cycle, now)}
+                     for cycle in cycles.defer("bank")])
 
 
 class TeachingAction(serializers.Serializer):
@@ -135,16 +170,18 @@ def cycle_work(request, slug, cycle_id):
     cycle = get_object_or_404(TeachingCycle, pk=cycle_id, course=enrollment.course, published=True)
     record = cycle.records.filter(student=request.user).first()
     responses = record.responses if record else []
-    phase = current_phase(cycle, timezone.now())
+    now = timezone.now()
+    state = public_state(cycle, responses, now)
+    phase = state["phase"]
     if request.method == "GET":
-        return Response(public_state(cycle, responses))
+        return Response(state)
 
     action = TeachingAction(data=request.data)
     action.is_valid(raise_exception=True)
     data = action.validated_data
-    item = next_item(cycle, phase, responses, analyze(cycle, responses))
-    if not item or item["id"] != data["question"]:
+    if not state["question"] or state["question"]["id"] != data["question"]:
         raise ApiValidationError("این سؤال دیگر فعال نیست. صفحه را تازه کنید.")
+    item = next(entry for entry in cycle.bank if entry["id"] == data["question"])
     if data["action"] == "hint":
         if phase != "practice" or not item["hint"]:
             raise ApiValidationError("راهنما برای این سؤال در دسترس نیست.")
@@ -160,13 +197,16 @@ def cycle_work(request, slug, cycle_id):
     if not data.get("answer"):
         raise ApiValidationError("پاسخ را وارد کنید.")
     correct = grade_answer(data["answer"], [item["answer"]], item["grading"])
-    responses.append({"id": item["id"], "correct": correct, "help": bool(record and item["id"] in record.hinted)})
+    response = {"id": item["id"], "correct": correct, "help": bool(record and item["id"] in record.hinted)}
+    if phase == "practice":
+        response["practice_day"] = timezone.localdate(now).isoformat()
+    responses.append(response)
     if record:
         record.responses = responses
         record.save(update_fields=["responses"])
     else:
         TeachingProgress.objects.create(cycle=cycle, student=request.user, responses=responses)
-    state = public_state(cycle, responses)
+    state = public_state(cycle, responses, now)
     if phase == "practice":
         state["feedback"] = {"correct": correct, "answer": item["answer"]}
     return Response(state)
